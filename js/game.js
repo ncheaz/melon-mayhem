@@ -3025,9 +3025,9 @@
     /* ================= THE BOSS =================
        Three phases, and the ROSTER owns every number:
 
-         CAP     (final boss, stage 5 only) 40 flat hits, or 12 high arcs → flies off
-         TOUPEE  12 high arcs ONLY — flat shots bounce off the rug
-         BARE    40 flat hits, or 12 high arcs → he goes down
+         CAP     (final boss, stage 5 only) 27 flat hits, or 8 high arcs → flies off
+         TOUPEE  8 high arcs ONLY — flat shots bounce off the rug
+         BARE    27 flat hits, or 8 high arcs → he goes down
 
        An iron shell counts as a high-arc strike (it is the heavy round), so
        the stockpile is a real shortcut through the fight without one-shotting
@@ -5081,7 +5081,7 @@
       G.outlinedText(ctx, `BONUS +${this.stageBonus || 0}`, 640, 362, 26, '#ffe9a0');
       G.outlinedText(ctx, `SCORE ${this.score}   ·   HI ${this.highScore}`, 640, 400, 22, '#ffffff');
       G.outlinedText(ctx, NEXT[S] || `NEXT — STAGE ${S + 1}`, 640, 456, 24, '#ff8080');
-      if (S === 4) G.outlinedText(ctx, 'Twelve high arcs take the cap. Twelve more take the rug. Then forty clean hits.', 640, 490, 17, '#cfe8c2');
+      if (S === 4) G.outlinedText(ctx, 'Eight high arcs take the cap. Eight more take the rug. Then twenty-seven clean hits.', 640, 490, 17, '#cfe8c2');
       const dev = this.input.device;
       for (const b of this.stageClearButtons()) {
         const hot = this.input.rawMx >= b.x && this.input.rawMx <= b.x + b.w &&
@@ -5582,7 +5582,7 @@
       const donOpts = extra => Object.assign({
         type: D.type, seed: D.seed,
         magaOn: !!D.magaOn, toupeeOn: !!D.toupeeOn,     // the eulogy is entered
-        bodyHits: 40, toupeeHigh: 12, hitFlash: 0, shakeAmp: 0.4, dents: 0,   // stripped,
+        bodyHits: 27, toupeeHigh: 8, hitFlash: 0, shakeAmp: 0.4, dents: 0,    // stripped,
         kneelTimer: 0, shield: false, helmet: false, walkPhase: 0, spawnT: 1, // so these
         hp: 0, maxHp: 5, lean: 0, angry: false, shieldHits: 0, jumpT: 1, noMarker: true,  // read false
       }, extra);
