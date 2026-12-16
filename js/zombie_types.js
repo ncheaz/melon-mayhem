@@ -272,13 +272,13 @@
       props: ['toupee'],
       boss: {
         level: 2, name: 'THE DON', maga: false,
-        toupeeHigh: 12,       // high arcs to rip the rug off
-        bodyHits: 40, bodyHigh: 12,  // bare-head economy
+        toupeeHigh: 8,        // high arcs to rip the rug off (calibrated 1/3 lighter)
+        bodyHits: 27, bodyHigh: 8,  // bare-head economy
       },
       build: { hunch: 0.02, headScale: 1.06, bulk: 1.5, legLen: 1.0, armReach: 0.86, shoulder: 1.46 },
       gait: 'stomp',
       bootRows: [2, 3],       // the only lanes the frame can hold him in
-      blurb: 'Gargantuan, orange, and very sure of himself. Twelve high arcs rip the rug off.',
+      blurb: 'Gargantuan, orange, and very sure of himself. Eight high arcs rip the rug off.',
     },
 
     /* ---------- 11. THE DON, stage 5 FINAL — cap on ---------- */
@@ -291,14 +291,14 @@
       props: ['maga', 'toupee'],
       boss: {
         level: 5, name: 'THE DON · FINAL', maga: true,
-        magaHits: 40, magaHigh: 12,  // cap: forty hits, or twelve high arcs
-        toupeeHigh: 12,
-        bodyHits: 40, bodyHigh: 12,
+        magaHits: 27, magaHigh: 8,  // cap: 27 hits, or 8 high arcs
+        toupeeHigh: 8,
+        bodyHits: 27, bodyHigh: 8,
       },
       build: { hunch: 0.02, headScale: 1.06, bulk: 1.5, legLen: 1.0, armReach: 0.86, shoulder: 1.46 },
       gait: 'stomp',
       bootRows: [2, 3],
-      blurb: 'Cap on. Then the rug. Then forty hits of pure grievance.',
+      blurb: 'Cap on. Then the rug. Then twenty-seven hits of pure grievance.',
     },
   };
 

@@ -64,7 +64,7 @@ knocked off with exaggerated animations rather than slowly ground down:
 - **Body:** body and head hits drain a visible health bar (5 hits take down a
   basic shambler)
 
-Even The Don plays by it: forty body hits — or twelve high arcs — end him.
+Even The Don plays by it: twenty-seven body hits — or eight high arcs — end him.
 
 Lose if a zombie reaches the left edge and eats your brain — or touches the
 pult.
