@@ -47,17 +47,30 @@
     if (e.key.toLowerCase() === 'f') showFps = !showFps;
   });
 
-  // menu: click to start (the difficulty picker consumes its own clicks)
-  canvas.addEventListener('mousedown', e => {
-    if (game.state === 'menu' && e.button === 0) {
-      const r = canvas.getBoundingClientRect();
-      const mx = (e.clientX - r.left) * (canvas.width / r.width);
-      const my = (e.clientY - r.top) * (canvas.height / r.height);
-      if (game.menuClick(mx, my)) return;
-      G.Audio.uiClick();
-      game.start(1);
+  // Adaptive hint bar under the canvas — updates automatically when device changes
+  const hintEl = document.getElementById('hint');
+  let lastHintKey = '';
+  function syncHintBar() {
+    if (!hintEl) return;
+    const dev = input.device;
+    const armed = !!(game.heavySelected && game.ammo > 0);
+    const key = `${dev}:${game.state}:${game.paused ? 1 : 0}:${armed ? 1 : 0}`;
+    if (key === lastHintKey) return;
+    lastHintKey = key;
+    if (dev === 'touch') {
+      hintEl.textContent = armed
+        ? 'IRON ARMED: hold & slide on any lane to aim blast · release to fire · tap IRON again to disarm'
+        : 'Tap lane to hop · Hold & slide X to aim 10°–80° & charge · Release to lob · HIGH ARC = ×2 · Tap IRON (bottom-left) to arm · 2nd finger cancels';
+    } else if (dev === 'gamepad') {
+      hintEl.textContent = armed
+        ? 'IRON ARMED: Stick X aim · Release A / RT to fire blast · Y disarm · D-Pad / LB-RB hop lane'
+        : 'D-Pad / Stick Y / LB-RB: hop lane · Stick X: angle 10°–80° · Hold A / RT: charge & lob · LT / X: instant iron · Y: arm iron · B: cancel · Start: pause';
+    } else {
+      hintEl.textContent = armed
+        ? 'IRON ARMED: move X to aim blast · LMB release to fire · click IRON / E to disarm · RMB instant iron'
+        : 'Click/Wheel or W/S/↑↓: hop lane · Mouse X: angle 10°–80° · Hold LMB / Space: charge & lob · HIGH ARC = ×2 · RMB or click IRON / E: iron shell · C: cancel · P/M/R';
     }
-  });
+  }
 
   function frame(now) {
     requestAnimationFrame(frame);
@@ -67,11 +80,13 @@
     acc += dt;
     let steps = 0;
     while (acc >= STEP && steps < 4) {
+      input.poll(STEP);
       game.update(STEP); // pause handling lives inside Game.update
       input.postUpdate(); // clear edge flags only after an update consumed them
       acc -= STEP;
       steps++;
     }
+    syncHintBar();
     // note: edge flags are consumed per-update above, not per-render frame
     if (G.IS3D && G.R3.ready) { G.R3.sync(game, time_now()); G.R3.render(); }
     game.draw(ctx);

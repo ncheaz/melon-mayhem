@@ -40,33 +40,35 @@
      shadow band eat most of the apparent value, so the base tone has to
      carry the hue on its own. */
   const SKINS = {
-    pea:    C('#bcd888', '#8ea662', '#e8fab6', '#5c6b3c'),
-    sage:   C('#b0c79a', '#84976f', '#e0f4c8', '#546247'),
-    olive:  C('#acc06f', '#7f8e4c', '#dfee9e', '#4e582c'),
-    clay:   C('#cdc18f', '#9d9063', '#f6eaba', '#6b613c'),
-    mint:   C('#b6d6ab', '#88a87c', '#e4f8da', '#587a51'),
-    ash:    C('#b6c1b4', '#859084', '#e4eee2', '#556057'),
-    brine:  C('#a2c4b5', '#789a8a', '#d4f0e3', '#4b6a5c'),
-    straw:  C('#d3cd9c', '#a29a6d', '#faf4c6', '#706946'),
+    pea:    C('#9bb082', '#6f8459', '#c8dcad', '#485938'),
+    sage:   C('#92a880', '#687d58', '#bfd4ac', '#425238'),
+    olive:  C('#8fa474', '#667a4f', '#bcd09f', '#404e30'),
+    clay:   C('#a2ae86', '#76825e', '#cedab2', '#4d573b'),
+    mint:   C('#95b08e', '#6a8464', '#c2dcba', '#44583f'),
+    ash:    C('#95a391', '#6b7867', '#c2d0be', '#444e41'),
+    brine:  C('#8ca693', '#627c6a', '#bad2c0', '#3d5144'),
+    straw:  C('#a5ae84', '#79825c', '#d1dab0', '#4f563a'),
   };
 
   /* ---------------- clothing ---------------- */
   const CLOTH = {
-    suit:    C('#7d5a3c', '#4a3122', '#a8814f', '#382416'),  // worn brown jacket
-    suitB:   C('#5f5f56', '#35352f', '#87877c', '#26261f'),  // grey porter jacket
-    jersey:  C('#c8453c', '#8a2622', '#ef7a63', '#63201c'),  // football red
-    polo:    C('#3f7ea6', '#255070', '#79b3d4', '#1b3a52'),  // sports polo
-    flannel: C('#b8402f', '#7a2418', '#dd7a5e', '#571a10'),  // digger plaid
-    rags:    C('#6b6f5f', '#3d4036', '#959a86', '#2c2f27'),
-    vest:    C('#33455e', '#1d2838', '#5b7191', '#141c28'),
-    lab:     C('#d9d6c6', '#a29e8b', '#f6f4ea', '#7c7867'),
+    suit:    C('#7c5738', '#4e341e', '#a87c52', '#352112'),  // iconic PvZ Browncoat blazer
+    suitB:   C('#735034', '#472f1c', '#9d744c', '#301e10'),  // weathered Browncoat variant
+    jersey:  C('#cc2a24', '#8c1714', '#f05a50', '#600f0d'),  // Football Zombie crimson #99 jersey
+    track:   C('#cc2c2c', '#8e1919', '#f05e5e', '#621010'),  // Pole Vaulter 80s red athletic tank
+    flannel: C('#be3428', '#7e1e16', '#e66454', '#56130d'),  // Digger red flannel shirt
+    rags:    C('#765438', '#4a321e', '#9f7854', '#332012'),  // Screen Door browncoat
+    vest:    C('#584c42', '#382f28', '#807164', '#241e19'),  // Newspaper grandpa sweater-vest
+    lab:     C('#7c5738', '#4e341e', '#a87c52', '#352112'),
   };
   const PANTS = {
-    denim: C('#3f4d68', '#222c40', '#6d80a0', '#18202f'),
-    slate: C('#5a6272', '#333a46', '#8b94a6', '#242a34'),
-    dark:  C('#3a3a44', '#20202a', '#5c5c6c', '#161620'),
-    khaki: C('#6e6248', '#443c2a', '#9c8d6b', '#312b1e'),
-    pad:   C('#d5d0bf', '#9c9683', '#f2eee1', '#787263'),
+    denim:  C('#364a72', '#1e2c48', '#5c76a8', '#141e34'),   // PvZ Browncoat navy trousers
+    slate:  C('#3c5076', '#22304c', '#627cac', '#162036'),
+    dark:   C('#344568', '#1c2840', '#586e9c', '#121b2c'),
+    khaki:  C('#3a4d70', '#202e46', '#6078a4', '#151f32'),
+    pad:    C('#eae6da', '#b4afa0', '#ffffff', '#848072'),   // Football white pants
+    shorts: C('#eef0ec', '#bcc0b8', '#ffffff', '#8e928a'),   // Pole Vaulter white track shorts
+    boxers: C('#f4a6b8', '#c87288', '#ffd2dc', '#9a4c60'),   // Newspaper pink heart boxers!
   };
   const METAL = {
     bucket: C('#b6bfc8', '#7c858e', '#e2e9ef', '#5a626a'),
@@ -145,101 +147,105 @@
       blurb: 'Brown suit, striped tie, no plan.',
     },
 
-    /* ---------- 2. cone: cheap head armour, reads instantly ---------- */
+    /* ---------- 2. cone: sturdy traffic cone absorbs head hits ---------- */
     conehead: {
       id: 'conehead', label: 'Conehead Zombie', tier: 1,
       hp: 5, speed: 0.45, scale: 1.0, weight: 8, fromStage: 1,
       skins: ['pea', 'mint', 'straw'], suits: ['suit'], pants: ['denim', 'dark'],
       props: ['tie', 'cone'],
-      headArmor: { kind: 'cone', label: 'CONE', hits: 1 },
+      headArmor: { kind: 'cone', label: 'CONE', hits: 4 },
       build: { hunch: 0.13, headScale: 1.0, bulk: 1.0, legLen: 1.0, armReach: 1.0, shoulder: 1.0 },
       gait: 'shamble',
-      blurb: 'Traffic cone hat. Knocks off in one head hit.',
+      blurb: 'Traffic cone hat. Soaks four head hits before popping off.',
     },
 
     /* ---------- 3. bucket: the classic tank head ---------- */
     bucket: {
       id: 'bucket', label: 'Buckethead Zombie', tier: 2,
       hp: 5, speed: 0.45, scale: 1.0, weight: 8, fromStage: 1,
-      skins: ['sage', 'ash', 'brine'], suits: ['suit'], pants: ['denim', 'khaki'],
-      props: ['bucket'],
-      headArmor: { kind: 'bucket', label: 'BUCKET', hits: 5 },
-      build: { hunch: 0.19, headScale: 1.02, bulk: 1.08, legLen: 0.98, armReach: 1.0, shoulder: 1.06 },
+      skins: ['sage', 'ash', 'pea'], suits: ['suit'], pants: ['denim'],
+      props: ['tie', 'bucket'],
+      headArmor: { kind: 'bucket', label: 'BUCKET', hits: 7 },
+      build: { hunch: 0.19, headScale: 1.02, bulk: 1.04, legLen: 0.98, armReach: 1.0, shoulder: 1.04 },
       gait: 'plod',
-      blurb: 'Dented steel bucket. Five hits — or one glowing lob — to knock loose.',
+      blurb: 'Heavy steel bucket splashed with red paint. Absorbs seven hits before knocking loose.',
     },
 
-    /* ---------- 4. screen door: the walking barricade ---------- */
+    /* ---------- 4. screen door: blocks flat shots, lob over with high arc ---------- */
     shieldy: {
       id: 'shieldy', label: 'Screen Door Zombie', tier: 2,
-      hp: 5, speed: 0.45, scale: 1.0, weight: 8, fromStage: 1,
-      skins: ['olive', 'pea', 'sage'], suits: ['suit', 'rags'], pants: ['slate', 'khaki'],
-      props: ['screen'],
-      frontArmor: { kind: 'screen', label: 'DOOR', hits: 5 },
-      build: { hunch: -0.06, headScale: 0.98, bulk: 1.02, legLen: 0.96, armReach: 0.92, shoulder: 1.0 },
+      hp: 5, speed: 0.46, scale: 1.0, weight: 8, fromStage: 1,
+      skins: ['olive', 'pea', 'sage'], suits: ['suit'], pants: ['denim'],
+      props: ['tie', 'screen'],
+      frontArmor: { kind: 'screen', label: 'DOOR', hits: 6 },
+      build: { hunch: -0.04, headScale: 0.98, bulk: 1.02, legLen: 0.98, armReach: 0.92, shoulder: 1.0 },
       gait: 'lurch',
-      blurb: 'Whole screen door on the arm. Five hits to tear down.',
+      blurb: 'Metal screen door blocks flat shots. Lob a high arc right over it.',
     },
 
-    /* ---------- 5. newspaper: breaks into a sprinter ---------- */
+    /* ---------- 5. newspaper: slow reader, shocks "?" then sprints enraged ---------- */
     newspaper: {
       id: 'newspaper', label: 'Newspaper Zombie', tier: 2,
-      hp: 5, speed: 0.5, scale: 1.0, weight: 6, fromStage: 2,
-      skins: ['ash', 'brine', 'sage'], suits: ['vest'], pants: ['dark', 'slate'],
+      hp: 5, speed: 0.56, scale: 1.0, weight: 6, fromStage: 2,
+      skins: ['ash', 'brine', 'sage'], suits: ['vest'], pants: ['boxers'],
       props: ['paper'],
       frontArmor: { kind: 'paper', label: 'PAPER', hits: 4 },
-      rage: { speedMult: 0.42, label: 'ENRAGED!' },
-      build: { hunch: 0.08, headScale: 1.0, bulk: 0.98, legLen: 1.0, armReach: 1.05, shoulder: 0.98 },
+      rage: { speedMult: 0.34, label: 'ENRAGED!' },
+      build: { hunch: 0.12, headScale: 1.02, bulk: 0.98, legLen: 1.0, armReach: 1.05, shoulder: 0.98 },
       gait: 'trudge',
-      blurb: 'Reads the paper. Tear it and he sprints.',
+      blurb: 'Reads the paper slowly in his heart boxers. Tear it and he sprints enraged.',
     },
 
-    /* ---------- 6. runner: vaults, then legwork ---------- */
+    /* ---------- 6. runner: fast sprinter who pole-vaults forward then slows ---------- */
     runner: {
       id: 'runner', label: 'Pole Vaulting Zombie', tier: 2,
-      hp: 4, speed: 0.68, scale: 0.98, weight: 6, fromStage: 2,
-      skins: ['mint', 'pea'], suits: ['polo'], pants: ['denim'],
+      hp: 5, speed: 0.30, scale: 0.98, weight: 6, fromStage: 2,
+      skins: ['mint', 'pea'], suits: ['track'], pants: ['shorts'],
       props: ['pole', 'headband'],
       frontArmor: { kind: 'pole', label: 'POLE', hits: 1 },
-      build: { hunch: 0.04, headScale: 0.96, bulk: 0.94, legLen: 1.12, armReach: 1.1, shoulder: 0.94 },
+      postVaultSpeed: 0.54,
+      build: { hunch: 0.05, headScale: 0.98, bulk: 0.94, legLen: 1.12, armReach: 1.1, shoulder: 0.96 },
       gait: 'trot',
-      blurb: 'Athletic build, vaulting pole, and no patience.',
+      blurb: 'Sprints with a pole and vaults over obstacles, then slows to a walk.',
     },
 
-    /* ---------- 7. brute: football tank ---------- */
+    /* ---------- 7. brute: large heavily armored football tank ---------- */
     brute: {
       id: 'brute', label: 'Football Zombie', tier: 3,
-      hp: 9, speed: 0.52, scale: 1.34, weight: 5, fromStage: 3,
+      hp: 14, speed: 0.34, scale: 1.38, weight: 5, fromStage: 3,
       skins: ['pea', 'olive'], suits: ['jersey'], pants: ['pad'],
       props: ['pads', 'helmet'],
-      headArmor: { kind: 'helmet', label: 'HELMET', hits: 1 },
-      frontArmor: { kind: 'pads', label: 'PADS', hits: 2 },
-      build: { hunch: 0.02, headScale: 1.06, bulk: 1.3, legLen: 1.02, armReach: 1.0, shoulder: 1.34 },
+      headArmor: { kind: 'helmet', label: 'HELMET', hits: 6 },
+      frontArmor: { kind: 'pads', label: 'PADS', hits: 4 },
+      heavyBody: true,
+      build: { hunch: 0.10, headScale: 1.06, bulk: 1.35, legLen: 1.02, armReach: 1.0, shoulder: 1.40 },
       gait: 'stomp',
-      blurb: 'Nine hits of shoulder-charging bad news.',
+      blurb: 'Massive armored linebacker. Charges fast, shrugs off staggers, and soaks heavy punishment.',
     },
 
-    /* ---------- 8. flag: leads the wave, moves the line ---------- */
+    /* ---------- 8. flag: leads and rallies the wave ---------- */
     flag: {
       id: 'flag', label: 'Flag Zombie', tier: 2,
-      hp: 5, speed: 0.40, scale: 1.06, weight: 0, fromStage: 0,
-      skins: ['clay', 'straw'], suits: ['lab'], pants: ['dark'],
-      props: ['flag'],
-      build: { hunch: 0.07, headScale: 1.02, bulk: 1.04, legLen: 1.04, armReach: 1.0, shoulder: 1.04 },
+      hp: 5, speed: 0.35, scale: 1.04, weight: 0, fromStage: 0,
+      skins: ['pea', 'sage'], suits: ['suit'], pants: ['denim'],
+      props: ['tie', 'flag'],
+      rally: true,
+      build: { hunch: 0.08, headScale: 1.02, bulk: 1.02, legLen: 1.02, armReach: 1.0, shoulder: 1.02 },
       gait: 'march',
-      blurb: 'Carries the banner. Showers of them follow.',
+      blurb: 'Carries the brain banner, marches briskly, and rallies the horde forward.',
     },
 
-    /* ---------- 9. digger: helmet lamp + pickaxe ---------- */
+    /* ---------- 9. digger: metal hard hat + underground burrow ambush ---------- */
     digger: {
       id: 'digger', label: 'Digger Zombie', tier: 3,
-      hp: 7, speed: 0.62, scale: 1.02, weight: 5, fromStage: 3,
+      hp: 8, speed: 0.56, scale: 1.04, weight: 5, fromStage: 3,
       skins: ['straw', 'clay', 'ash'], suits: ['flannel'], pants: ['denim'],
       props: ['pick', 'hardhat'],
-      headArmor: { kind: 'hardhat', label: 'HARD HAT', hits: 1 },
+      headArmor: { kind: 'hardhat', label: 'HARD HAT', hits: 5 },
+      burrows: true,
       build: { hunch: 0.16, headScale: 1.0, bulk: 1.12, legLen: 0.96, armReach: 1.02, shoulder: 1.12 },
       gait: 'plod',
-      blurb: 'Headlamp, pickaxe, and seven hits of stubborn.',
+      blurb: 'Tunnels underground past your line, pops out dizzy, and wears a tough metal hard hat.',
     },
 
     /* ============================================================
@@ -261,6 +267,7 @@
       id: 'boss5', label: 'THE DON', tier: 4,
       hp: 1, speed: 3.2, scale: 1.45, weight: 0, fromStage: 2, hitRadius: 1.6,
       figCrown: 250,      // the painter's own authored crown, pompadour included
+      figHead: 132,       // collar/chin line separating body shots from headshots
       skins: ['clay'], suits: ['lab'], pants: ['dark'],
       props: ['toupee'],
       boss: {
@@ -279,6 +286,7 @@
       id: 'boss10', label: 'THE DON · FINAL', tier: 4,
       hp: 1, speed: 3.0, scale: 1.45, weight: 0, fromStage: 5, hitRadius: 1.6,
       figCrown: 250,
+      figHead: 132,
       skins: ['clay'], suits: ['lab'], pants: ['dark'],
       props: ['maga', 'toupee'],
       boss: {
@@ -353,9 +361,10 @@
       } else {
         for (const p of t.props) gear = Math.max(gear, HEADGEAR_PX[p] || 0);
       }
+      const headPx = t.figHead || FIG_PX.head;
       return {
         top: ((crown + gear) * k) / pxh,            // full figure incl. headwear
-        head: (FIG_PX.head * k) / pxh,              // above this = head hit
+        head: (headPx * k) / pxh,                   // above this = head hit
         legTop: (FIG_PX.legTop * k) / pxh,          // follow-up hits
       };
     },
@@ -379,7 +388,14 @@
     /* gameplay helpers */
     headArmor(id) { const t = LIST[id]; return (t && t.headArmor) || null; },
     frontArmor(id) { const t = LIST[id]; return (t && t.frontArmor) || null; },
+    /* All non-boss zombie types in equal frequency for the default short game */
+    shortRoster() {
+      return Object.keys(LIST).filter(k => !LIST[k].boss);
+    },
     spawnTable(stage) {
+      if (G.SHORT) {
+        return Object.keys(LIST).filter(k => !LIST[k].boss).map(k => [k, 1]);
+      }
       const out = [];
       for (const k in LIST) {
         const t = LIST[k];

@@ -780,14 +780,19 @@
         for (const z of game.zombies) {
           if (z.row !== this.row || z.dead) continue;
           if (z.state === 'die' || z.state === 'glorydie') continue; // corpses don't collide
+          // Digger Zombie tunneling underground is immune to regular shots (iron shell blasts him out!)
+          if (z.burrowing && !this.heavy) continue;
           const bands = z.hitBands();
+          const vaultLift = z.vaulting ? Math.sin(z.vaultT * Math.PI) * 2.1 : 0;
           // a direct hit may land anywhere on the figure; splash/follow-up
           // hits only catch the legs, as before
-          const top = direct ? bands.top : bands.legTop;
+          const top = (direct ? bands.top : bands.legTop) + vaultLift;
+          const bot = -0.25 + vaultLift * 0.7;
           // a boss owns a wider silhouette than half a column — the test
           // widens with the art so the player is not aiming at empty air
           const radius = (direct ? 0.58 : 0.72) * (z.hitRadius || 1);
-          if (this.h <= top && this.h >= -0.25 && Math.abs(z.u - this.u) < radius) {
+          if (this.h <= top && this.h >= bot && Math.abs(z.u - this.u) < radius) {
+            if (z.burrowing && this.heavy) { z.burrowing = false; z.burrowDone = true; }
             game.resolveImpact(this, z);
             if (this.hitsDone >= 2 || (!this.highArc && !this.heavy && this.hitsDone >= 1)) {
               // regular shot: done after first direct contact (splash handled on ground)
@@ -877,12 +882,28 @@
       this.speedMult = speedMult;   // difficulty: how fast this zombie advances
       this.baseSpeed = T.speed;     // seconds per grid column at difficulty 1
       this.angry = false;           // newspaper zombie, once the paper is torn
+      this.shockT = 0;              // newspaper zombie "?" brief shock before sprinting
       this.poleBroken = false;
+      this.vaulting = false;        // pole vaulter mid-jump
+      this.vaultT = 0;
+      this.vaultFrom = 0;
+      this.vaultTo = 0;
+      this.vaulted = false;
+      this.burrowing = false;       // digger zombie underground tunnel
+      this.burrowDone = false;
+      this.burrowDirtT = 0;
+      this.dizzyT = 0;              // digger brief dizzy wobble upon emerging
+      this.rallied = false;         // boosted when a Flag Zombie is alive
       this.dents = 0;
       this.bodyJostle = 0;
       this.state = 'spawn'; // spawn | hold | walk | kneel | die | glorydie
       this.t = 0;                 // state timer
-      this.holdDur = (T.gait === 'trot' ? 1.6 : 3.2) / speedMult;
+      this.holdDur = (T.id === 'runner' ? 0.75
+        : T.heavyBody ? 1.45
+        : T.rally ? 2.0
+        : T.id === 'newspaper' ? 3.4
+        : T.burrows ? 2.6
+        : 3.1) / speedMult;
       this.walkPhase = rand(0, 6);
       this.hitFlash = 0;
       this.dieT = 0;
@@ -894,10 +915,14 @@
       this.shieldWobble = 0;
       this.gloryReady = false;
       this.holdBonus = 0;   // extra stand-still seconds banked from hits
-      // grounded — the walk advance is gated on this (a mid-jump boss pauses
-      // it). Leaving it undefined made EVERY walker freeze in place forever:
-      // `undefined >= 1` is false, so nobody ever took a step.
       this.jumpT = 1;
+      // Boss hit-reaction state (startled freeze on headshots, distinct body vs head flinch)
+      this.freezeT = 0;
+      this.startledT = 0;
+      this.flinchT = 0;
+      this.flinchDur = 0.3;
+      this.flinchKind = null;       // 'head' | 'body' | null
+      this.flinchAmp = 0;
 
       /* ---------------- BOSS ----------------
          The Don runs the same locomotion as every other corpse (spawn → hold
@@ -926,10 +951,18 @@
         this.jumpT = 1;               // 0..1 mid-jump, 1 = grounded
         this.jumpFrom = this.row; this.jumpTo = this.row;
         this.landSquash = 0;          // landing impact, decays
-        this.idleKind = null;         // 'accordion' | 'ymca' | null
-        this.idleT = 0; this.idleDur = 0; this.idleNext = rand(2, 5);
+        this.idleKind = null;         // 'ymca' | 'accordion' | 'okpinch' | 'thumbs' | 'point' | null
+        this.lastIdleKind = null;
+        this.idleT = 0; this.idleDur = 0; this.idleNext = rand(3.0, 4.3);
+        this.danceSteps = 0;          // steps taken during the active aura move (capped at 1)
+        this.danceMinU = -Infinity;   // furthest tile allowed during the active aura move
+        this.auraHitFlash = 0;        // 1→0 bright golden flare when a shot hits his dance aura
         this.gripeK = 0;              // 1→0 over GRIPE_T: the hands-up HOWL
       }
+    }
+    isBossDancing() {
+      return !!(this.isBoss && this.idleKind && this.jumpT >= 1 && (this.gripeK || 0) <= 0.02 &&
+        this.state !== 'die' && this.state !== 'glorydie' && this.state !== 'spawn');
     }
     get bossPhase() {
       return this.magaOn ? 'CAP' : this.toupeeOn ? 'TOUPEE' : 'BARE';
@@ -938,8 +971,11 @@
        live flags to size the collision box. */
     bossGear() { return { magaOn: this.magaOn, toupeeOn: this.toupeeOn }; }
     get speed() {
+      const base = (this.spec.postVaultSpeed && (this.vaulted || this.poleBroken))
+        ? this.spec.postVaultSpeed : this.baseSpeed;
       const rage = this.angry && this.spec.rage ? this.spec.rage.speedMult : 1;
-      return this.baseSpeed * rage / this.speedMult;
+      const rally = (!this.isBoss && !this.spec.rally && this.rallied) ? 0.86 : 1;
+      return base * rage * rally / this.speedMult;
     }
     /* Vertical hit bands in Board height units — the collision box tracks the
        drawn figure (and its headwear) via the roster. Bosses pass their live
@@ -949,31 +985,157 @@
       this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
       this.helmetWobble *= 1 - 6 * dt;
       this.shieldWobble *= 1 - 6 * dt;
+      if (this.flinchT > 0) this.flinchT = Math.max(0, this.flinchT - dt);
+      if (this.startledT > 0) this.startledT = Math.max(0, this.startledT - dt);
       if (this.shakeAmp) {
-        // the toupee/hit shake is the boss's stagger — unmistakable, brief
         this.shakeAmp *= 1 - 5.5 * dt;
         if (this.shakeAmp < 0.02) this.shakeAmp = 0;
       }
+      // Flag Zombie rally aura: speeds up fellow non-boss zombies while alive
+      if (!this.isBoss && !this.spec.rally) {
+        this.rallied = game.zombies.some(o => o.spec.rally && !o.dead && o.state !== 'die' && o.state !== 'glorydie');
+      }
+      // Boss startled freeze (headshots freeze Donald for +0.5s longer than body hits!)
+      if (this.isBoss && this.freezeT > 0) {
+        this.freezeT = Math.max(0, this.freezeT - dt);
+        this.landSquash = Math.max(0, this.landSquash - dt * 5);
+        this.gripeK = Math.max(0, this.gripeK - dt / GRIPE_T);
+        this.auraHitFlash = Math.max(0, (this.auraHitFlash || 0) - dt * 3.8);
+        return;
+      }
       if (this.isBoss) this.updateBossLife(dt, game);
+      if (this.state === 'die' || this.state === 'glorydie') {
+        this.dieT += dt;
+        if (this.dieT > 1.6) this.dead = true;
+        return;
+      }
+      // ---- PvZ Newspaper Zombie: brief "?" shocked freeze right after paper tears, then sprints!
+      if (this.shockT > 0) {
+        this.shockT = Math.max(0, this.shockT - dt);
+        if (this.shockT <= 0) {
+          this.state = 'walk'; this.t = 0; this.holdBonus = 0;
+        }
+        return;
+      }
+      // ---- PvZ Digger Zombie: dizzy wobble briefly right after popping up out of the lawn
+      if (this.dizzyT > 0) {
+        this.dizzyT = Math.max(0, this.dizzyT - dt);
+        if (this.dizzyT <= 0) { this.state = 'walk'; this.t = 0; }
+        return;
+      }
+      // ---- PvZ Digger Zombie: burrows underground past defenses, throwing dirt clods, then pops out!
+      if (this.burrowing) {
+        this.u -= dt * (1.85 * this.speedMult);
+        this.burrowDirtT -= dt;
+        if (this.burrowDirtT <= 0) {
+          this.burrowDirtT = 0.11;
+          const B = G.Board;
+          game.dustBurst(B.colX(this.row, this.u), B.laneY[this.row], B.scale(this.row), 4, 0.9);
+          game.debris(B.colX(this.row, this.u), B.laneY[this.row] - 6, '#6e4e2a', 3);
+        }
+        const popU = Math.max(G.Board.pultU + 2.4, 3.8);
+        if (this.u <= popU) {
+          this.u = Math.round(popU);
+          this.burrowing = false;
+          this.burrowDone = true;
+          this.dizzyT = 0.95;    // iconic PvZ post-burrow dizzy pause!
+          this.state = 'hold'; this.t = 0;
+          const B = G.Board, sx = B.colX(this.row, this.u), sy = B.laneY[this.row];
+          G.Audio.diggerPop();
+          game.dustBurst(sx, sy, B.scale(this.row), 14, 1.5);
+          game.debris(sx, sy - 10, '#6e4e2a', 14);
+          game.camera.kick(5);
+          game.addPopup(sx, sy - 64, 'DIGGER POP!', '#ffd23f', 22);
+        }
+        return;
+      }
+      // ---- PvZ Pole Vaulting Zombie: parabolic vault forward over obstacles/midfield, then drops pole!
+      if (this.vaulting) {
+        this.vaultT += dt / 0.62;
+        const k = clamp(this.vaultT, 0, 1);
+        this.u = this.vaultFrom + (this.vaultTo - this.vaultFrom) * k;
+        this.walkPhase += dt * 14;
+        if (this.vaultT >= 1) {
+          this.vaulting = false;
+          this.vaulted = true;
+          this.u = Math.round(this.vaultTo);
+          // drops his pole on landing and slows to normal walk speed (classic PvZ!)
+          this.shield = false;
+          this.shieldHits = 0;
+          this.poleBroken = true;
+          this.holdDur = 2.6 / this.speedMult;
+          this.state = 'hold'; this.t = 0;
+          const B = G.Board, sx = B.colX(this.row, this.u), sy = B.laneY[this.row];
+          game.dustBurst(sx, sy, B.scale(this.row), 10, 1.2);
+          game.debris(sx, sy - 20, '#c9cfd6', 6);
+        }
+        if (this.u <= -0.35) { game.brainEaten(this); }
+        else if (this.row === game.pult.row && this.u <= G.Board.pultU + 1.25) { game.pultDestroyed(this); }
+        return;
+      }
       switch (this.state) {
         case 'spawn':
           this.spawnT += dt;
           if (this.spawnT >= 0.55) { this.state = 'hold'; this.t = 0; }
           break;
-        case 'hold':
+        case 'hold': {
           this.t += dt;
-          if (this.t >= this.holdDur + this.holdBonus) {
+          const effHold = this.angry ? (0.45 / this.speedMult) : this.holdDur;
+          // While The Don is doing an aura dance/gesture, cap advance to at most 1 step
+          const danceBlocked = this.isBossDancing() && (this.danceSteps >= 1 || this.u <= this.danceMinU + 1e-4);
+          if (danceBlocked) {
+            this.t = Math.min(this.t, effHold + this.holdBonus);
+          } else if (this.t >= effHold + this.holdBonus) {
             this.state = 'walk'; this.t = 0; this.holdBonus = 0;
           }
           break;
+        }
         case 'walk': {
           this.t += dt;
-          this.walkPhase += dt * 9;
+          this.walkPhase += dt * (this.angry ? 16 : this.spec.id === 'runner' && !this.vaulted ? 14 : 9);
           if (this.jumpT >= 1) this.u -= dt / this.speed;   // a lane jump pauses the advance
-          // arrive at next integer square
-          if (this.t >= this.speed) {
-            this.u = Math.round(this.u);
+          // Trigger Digger Zombie underground burrow once he steps onto the lawn
+          if (this.spec.burrows && !this.burrowDone && this.u <= 8.6) {
+            this.burrowing = true;
+            this.burrowDirtT = 0;
+            const B = G.Board, sx = B.colX(this.row, this.u), sy = B.laneY[this.row];
+            G.Audio.diggerPop();
+            game.dustBurst(sx, sy, B.scale(this.row), 10, 1.2);
+            game.debris(sx, sy - 8, '#6e4e2a', 10);
+            game.addPopup(sx, sy - 58, 'TUNNELING!', '#ffd23f', 20);
+            break;
+          }
+          // Trigger Pole Vaulting Zombie leap over a lane obstacle or mid-lawn charge!
+          if (this.spec.id === 'runner' && !this.vaulted && !this.poleBroken && this.shield) {
+            const aheadObs = game.obstacles.some(ob => ob.row === this.row && ob.u < this.u && this.u - ob.u <= 1.25);
+            if (aheadObs || this.u <= 6.2) {
+              this.vaulting = true;
+              this.vaultT = 0;
+              this.vaultFrom = this.u;
+              this.vaultTo = Math.max(G.Board.pultU + 1.6, this.u - 2.2);
+              const B = G.Board, sx = B.colX(this.row, this.u), sy = B.laneY[this.row];
+              G.Audio.poleVault();
+              game.dustBurst(sx, sy, B.scale(this.row), 8, 1.1);
+              game.addPopup(sx, sy - 66, 'VAULT!', '#a8e6ff', 22);
+              break;
+            }
+          }
+          // arrive at next integer square (or stop at the 1-step cap during an aura move)
+          if (this.isBossDancing() && this.u <= this.danceMinU) {
+            this.u = this.danceMinU;
             this.state = 'hold'; this.t = 0;
+            this.danceSteps = (this.danceSteps || 0) + 1;
+          } else if (this.t >= this.speed) {
+            this.u = this.isBossDancing()
+              ? Math.max(this.danceMinU, Math.round(this.u))
+              : Math.round(this.u);
+            this.state = 'hold'; this.t = 0;
+            if (this.isBossDancing()) this.danceSteps = (this.danceSteps || 0) + 1;
+            // Football Brute heavy stomp shakes dust on every square
+            if (this.spec.heavyBody) {
+              const B = G.Board;
+              game.dustBurst(B.colX(this.row, this.u), B.laneY[this.row], B.scale(this.row), 5, 1.0);
+            }
           }
           if (this.u <= -0.35) { game.brainEaten(this); }
           else if (this.row === game.pult.row && this.u <= G.Board.pultU + 1.25) { game.pultDestroyed(this); }
@@ -982,11 +1144,6 @@
         case 'kneel':
           this.kneelTimer -= dt;
           if (this.kneelTimer <= 0) { this.state = 'hold'; this.t = 0; this.gloryReady = false; }
-          break;
-        case 'die':
-        case 'glorydie':
-          this.dieT += dt;
-          if (this.dieT > 1.6) this.dead = true;
           break;
       }
     }
@@ -1019,20 +1176,52 @@
       }
       this.landSquash = Math.max(0, this.landSquash - dt * 5);
       this.gripeK = Math.max(0, this.gripeK - dt / GRIPE_T);   // the howl winds down
-      // ---- the idle bits, only while parked and grounded
+      this.auraHitFlash = Math.max(0, (this.auraHitFlash || 0) - dt * 3.8);
+      // ---- signature Donald Trump dance & gesture moves (YMCA, accordion hands, etc.):
+      // While a move is active he is surrounded by a visible golden aura and INVINCIBLE;
+      // between moves the aura fades and he is vulnerable as usual.
+      // During the cap/rug gripe howl, hold off starting a new dance so the howl never hides the aura.
+      const grounded = (this.state === 'hold' || this.state === 'walk') && this.jumpT >= 1 && this.gripeK <= 0.02;
       if (this.idleKind) {
-        if (this.state !== 'hold' || this.jumpT < 1) { this.idleKind = null; this.idleNext = rand(2, 4); }
-        else {
+        if (!grounded) {
+          this.idleKind = null;
+          this.danceSteps = 0; this.danceMinU = -Infinity;
+          this.idleNext = rand(2.0, 3.2);
+        } else {
           this.idleT += dt;
-          if (this.idleT >= this.idleDur) { this.idleKind = null; this.idleNext = rand(2.5, 5.5); }
+          if (this.idleT >= this.idleDur) {
+            this.lastIdleKind = this.idleKind;
+            this.idleKind = null;
+            this.danceSteps = 0; this.danceMinU = -Infinity;
+            this.idleNext = rand(4.7, 6.5);
+          }
         }
-      } else if (this.state === 'hold' && this.jumpT >= 1) {
+      } else if (grounded) {
         this.idleNext -= dt;
         if (this.idleNext <= 0) {
-          const r = Math.random();
-          if (r < 0.42) { this.idleKind = 'accordion'; this.idleT = 0; this.idleDur = 2.4; }
-          else if (r < 0.74) { this.idleKind = 'ymca'; this.idleT = 0; this.idleDur = 3.4; }
-          else this.idleNext = rand(2, 4);   // sometimes he just stands there, fuming
+          const pool = [
+            { kind: 'ymca',      w: 0.44, dur: 4.0 },
+            { kind: 'accordion', w: 0.22, dur: 2.8 },
+            { kind: 'okpinch',   w: 0.14, dur: 2.4 },
+            { kind: 'thumbs',    w: 0.10, dur: 2.2 },
+            { kind: 'point',     w: 0.10, dur: 2.4 },
+          ];
+          // Avoid repeating the exact same routine twice in a row (except YMCA can repeat rarely)
+          let total = 0;
+          for (const it of pool) total += (it.kind === this.lastIdleKind && it.kind !== 'ymca') ? it.w * 0.25 : it.w;
+          let pick = Math.random() * total;
+          let chosen = pool[0];
+          for (const it of pool) {
+            const wt = (it.kind === this.lastIdleKind && it.kind !== 'ymca') ? it.w * 0.25 : it.w;
+            pick -= wt;
+            if (pick <= 0) { chosen = it; break; }
+          }
+          this.idleKind = chosen.kind;
+          this.idleT = 0;
+          this.idleDur = chosen.dur;
+          // Never advance more than 1 grid step while performing any aura move
+          this.danceSteps = 0;
+          this.danceMinU = Math.ceil(this.u - 1e-6) - 1;
         }
       }
     }
@@ -1044,7 +1233,11 @@
       this.jumpFrom = this.row;
       this.jumpTo = opts[Math.floor(Math.random() * opts.length)];
       this.jumpT = 0;
-      this.idleKind = null;                       // no dancing mid-air
+      if (this.idleKind) {
+        this.idleKind = null;                       // no dancing mid-air
+        this.danceSteps = 0; this.danceMinU = -Infinity;
+        this.idleNext = rand(2.0, 3.2);             // cooldown before next aura move after jump
+      }
       const B = G.Board;
       game.dustBurst(B.colX(this.row, this.u), B.laneY[this.row], B.scale(this.row), 9, 1.3);
       G.Audio.bossThud(false);
@@ -1056,13 +1249,20 @@
        kneel has its own timer and must not be shortened. */
     stagger() {
       if (this.state === 'die' || this.state === 'glorydie' || this.state === 'kneel') return;
-      if (this.state === 'spawn') return;
-      this.holdBonus = Math.min(2, this.holdBonus + 1);
+      if (this.state === 'spawn' || this.vaulting || this.burrowing) return;
+      // Large Football Brute and enraged Newspaper Zombie shrug off heavy staggers
+      const add = (this.spec.heavyBody || this.angry) ? 0.35 : 1.0;
+      const cap = (this.spec.heavyBody || this.angry) ? 0.7 : 2.0;
+      this.holdBonus = Math.min(cap, this.holdBonus + add);
       this.u = Math.round(this.u);   // stay on the grid — no half-square drift
       this.state = 'hold';
       this.t = 0;
       this.walkPhase = 0;
-      if (this.isBoss) this.idleKind = null;      // the bit is over — he is HIT
+      if (this.isBoss) {
+        this.idleKind = null;
+        this.danceSteps = 0; this.danceMinU = -Infinity;
+        this.idleNext = rand(0.8, 1.5);             // brief interruption on hit
+      }
     }
     pose() {
       return this.state === 'kneel' ? 'kneel' :
@@ -1116,6 +1316,22 @@
       // squash & stretch through the lane jump — takeoff/air/land via the
       // shared hop curve, plus a fat impact squash the frame he touches down
       if (this.isBoss) {
+        if (this.isBossDancing()) {
+          // 2D mode vivid golden invincibility aura behind Donald during ALL special dance/gesture moves
+          const hitA = clamp(this.auraHitFlash || 0, 0, 1);
+          const pulse = 0.72 + 0.22 * Math.sin(time * 9) + hitA * 0.35;
+          const topOff = this.magaOn ? -136 : -122;
+          const ag = ctx.createRadialGradient(0, topOff, 22, 0, topOff, 142);
+          ag.addColorStop(0, `rgba(255,248,180,${0.36 * pulse})`);
+          ag.addColorStop(0.58, `rgba(255,200,36,${0.62 * pulse})`);
+          ag.addColorStop(0.84, `rgba(255,176,24,${0.38 * pulse})`);
+          ag.addColorStop(1, 'rgba(255,176,24,0)');
+          ctx.fillStyle = ag;
+          ctx.beginPath(); ctx.ellipse(0, topOff, 108, 152, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = `rgba(255,232,96,${0.72 + hitA * 0.28})`;
+          ctx.lineWidth = 3.5 + hitA * 2;
+          ctx.beginPath(); ctx.ellipse(0, topOff, 92, 134, 0, 0, Math.PI * 2); ctx.stroke();
+        }
         const sq = (this.jumpT < 1 ? hopSquash(this.jumpT) : 0) + this.landSquash * 0.9;
         if (sq) ctx.scale(1 + sq * 0.13, 1 - sq * 0.13);
       }
@@ -1151,6 +1367,7 @@
         // idle life — the boss painter reads the same bits the 3D rig does
         idleKind: this.idleKind,
         idleT: this.idleT,
+        dancing: this.isBossDancing(),
         gripeK: this.gripeK || 0,
         jumpT: this.jumpT,
       }, time);
@@ -1167,6 +1384,24 @@
         const tt = time;
         ctx.translate(Math.sin(tt * 57) * 6 * k, Math.sin(tt * 43 + 1.7) * 5 * k);
         ctx.rotate(Math.sin(tt * 51 + 0.6) * 0.055 * k);
+      }
+
+      // boss dance invincibility badge — shared across BOTH 3D and 2D render paths!
+      if (this.isBoss && this.isBossDancing()) {
+        const hitA = clamp(this.auraHitFlash || 0, 0, 1);
+        const pulse = 0.78 + 0.22 * Math.sin(time * 9);
+        const visH = this.hitBands().top * (G.IS3D ? (141 / 168) : 1.0);
+        const topY = -G.Board.pxPerHeight * visH / Math.max(0.5, this.spec.scale || 1.45) - 22;
+        ctx.save();
+        ctx.globalAlpha = clamp(pulse + hitA * 0.25, 0, 1);
+        const bw = 136, bh = 22;
+        ctx.fillStyle = hitA > 0.15 ? 'rgba(92,62,8,0.95)' : 'rgba(28,20,4,0.88)';
+        roundRectPath(ctx, -bw / 2, topY - bh / 2, bw, bh, 11); ctx.fill();
+        ctx.strokeStyle = hitA > 0.15 ? '#ffffff' : '#ffe156';
+        ctx.lineWidth = 2.2 + hitA * 1.4;
+        roundRectPath(ctx, -bw / 2, topY - bh / 2, bw, bh, 11); ctx.stroke();
+        G.outlinedText(ctx, '✦ INVINCIBLE ✦', 0, topY + 0.5, 11, hitA > 0.15 ? '#ffffff' : '#ffe866', 'center', '#1c1202', 3);
+        ctx.restore();
       }
 
       // health bar (only when damaged)
@@ -1220,6 +1455,7 @@
       this.row = 2; // middle of 4 lanes
       this.jumpT = 1; this.jumpFrom = 2; this.jumpTo = 2;
       this.charge = 0; this.charging = false;
+      this.aimingHeavy = false; // holding primary input while Iron Shell is armed
       this.dwellT = 0;       // seconds spent parked at MAX (0.5s before reset)
       this.recoil = 0;
       this.armSwing = 0;
@@ -1257,8 +1493,9 @@
       } else {
         this.shadowK = damp(this.shadowK, 0, 10, dt);
         if (game.state === 'play') {
-          if (game.input.keyPressed['w'] && this.row > 0) this.startJump(this.row - 1, game);
-          if (game.input.keyPressed['s'] && this.row < G.Board.ROWS - 1) this.startJump(this.row + 1, game);
+          const step = game.input.laneStep;
+          if (step < 0 && this.row > 0) this.startJump(this.row - 1, game);
+          else if (step > 0 && this.row < G.Board.ROWS - 1) this.startJump(this.row + 1, game);
         }
       }
       // blink
@@ -1278,7 +1515,11 @@
         const P = G.POWER;
         if (this.charge < 1) {
           this.charge = Math.min(1, this.charge + dt / P.rampT);
-          if (this.charge >= 1) { this.chargeTopGlow = 1; G.Audio.chargeTop(); } // hit MAX
+          if (this.charge >= 1) {
+            this.chargeTopGlow = 1;
+            G.Audio.chargeTop();
+            game.input.rumble(45, 0.22, 0.35);
+          } // hit MAX
           const q = Math.floor(this.charge * 10);
           if (q !== this.lastQ) { this.lastQ = q; G.Audio.chargeTick(this.charge); }
         } else {
@@ -1293,7 +1534,7 @@
       this.jumpFrom = this.row;
       this.jumpTo = to;
       this.jumpT = 0;
-      this.charging = false; this.charge = 0; this.dwellT = 0;
+      this.charging = false; this.aimingHeavy = false; this.charge = 0; this.dwellT = 0;
       this.chargeTopGlow = 0;
       // takeoff: dust poof + loose soil/leaf chunks kicked off the pot
       const B = G.Board;
@@ -1472,6 +1713,16 @@
       this.timeScale = 1;
       this.laneJumpFlash = 0;
       this.heavySelected = false;
+      this._chargeSuppressed = false;
+      this._pointerChargeOwned = false;
+      this._queuedCharge = false;
+      this._queuedRow = null;
+      this._hopChargeDelay = 0;
+      this._metaLockT = 0;
+      this._ironFlashT = 0;
+      this.pauseFocus = 0;
+      this.gameoverFocus = 0;
+      this.menuPreviewDevice = null;
       this.warning = 0;
       this.paused = false;
       this.loseCause = null;
@@ -1488,6 +1739,7 @@
       if (G.IS3D && G.R3.paradeClear) G.R3.paradeClear();  // strike any chase rigs
       this.donFall = null;     // the ceremonious fall
       if (G.IS3D && G.R3.donFallClear) G.R3.donFallClear();
+      if (G.IS3D && G.R3.clearExplosions) G.R3.clearExplosions();
       this.gripe = null;       // the hat/rug complaint
       this.fwTimer = 0;
       this._roastLines = null; // the taunts are dealt fresh every run
@@ -1509,6 +1761,7 @@
       this.reset();
       this.stage = stage;
       this.state = 'play';
+      if (this.input.lmb || this.input.chargeKeyHold) this._chargeSuppressed = true;
       this.startWave(1);
       G.Audio.waveHorn();
     }
@@ -1542,9 +1795,14 @@
         return;
       }
       this.bossWave = false;
-      // short: a THIRD of the horde, and the horde arrives quicker too
+      // In the default SHORT game, spawn all 9 non-boss zombie types in exact
+      // equal frequency across the two pre-boss waves (5 in Wave 1, 4 in Wave 2
+      // = all 9 zombie types once each per stage!).
       let count = Math.max(1, Math.round((3 + S + n * 2) * D.count));
-      if (G.SHORT) count = Math.max(1, Math.round(count / 3));
+      if (G.SHORT) {
+        if (n === 1) this.shortBag = [];   // fresh equal-frequency deck each stage
+        count = (n === 1) ? 5 : 4;
+      }
       this.toSpawn = count;
       this.spawnTimer = 0.8;
       this.waveState = 'spawning';
@@ -1552,8 +1810,9 @@
         (STORY[S] && STORY[S][n - 1]) || null);   // waves are 1-based, the table is 0-based
       G.Audio.waveHorn();
       if (n === 1 && S >= 2) this.placeObstacles();
-      // a Flag Zombie leads the wave in — the visual cue that a push is coming
-      if (n >= 2) this.spawnZombie('flag');
+      // In full campaign, a bonus Flag Zombie leads wave 2+; in short mode,
+      // Flag Zombie is already in the equal-frequency 9-zombie bag!
+      if (!G.SHORT && n >= 2) this.spawnZombie('flag');
     }
     /* The Don enters on his own wave. He spawns only in the lanes the frame
        can hold him in (roster bootRows), announces himself with a horn and a
@@ -1589,10 +1848,20 @@
     }
     showBanner(txt, sub) { this.banner = txt; this.bannerSub = sub || null; this.bannerT = 0; }
 
-    /* ---------- difficulty ---------- */
+    /* ---------- difficulty & menu interactive targets ---------- */
     diffButtons() {
       // shared by drawMenu (render) and menuClick (hit test) — one source
-      return ['veryeasy', 'easy', 'hard'].map((k, i) => ({ key: k, x: 310 + i * 230, y: 292, w: 200, h: 60 }));
+      return ['veryeasy', 'easy', 'hard'].map((k, i) => ({ key: k, x: 310 + i * 230, y: 264, w: 200, h: 60 }));
+    }
+    menuPlayButton() {
+      return { key: 'play', x: 420, y: 344, w: 440, h: 58 };
+    }
+    menuDeviceTabs() {
+      return [
+        { key: 'touch',   label: 'TOUCH',   x: 420, y: 424, w: 136, h: 32 },
+        { key: 'mouse',   label: 'MOUSE',   x: 572, y: 424, w: 136, h: 32 },
+        { key: 'gamepad', label: 'GAMEPAD', x: 724, y: 424, w: 136, h: 32 },
+      ];
     }
     setDifficulty(key) {
       if (!G.DIFFS[key]) return;
@@ -1600,7 +1869,7 @@
       this.diff = G.DIFFS[key];
       G.Audio.uiClick();
     }
-    // returns true when the click was consumed by the picker
+    // returns true when the click was consumed by a menu control
     menuClick(mx, my) {
       if (this.state !== 'menu') return false;
       for (const b of this.diffButtons()) {
@@ -1609,7 +1878,107 @@
           return true;
         }
       }
+      for (const tab of this.menuDeviceTabs()) {
+        if (mx >= tab.x && mx <= tab.x + tab.w && my >= tab.y && my <= tab.y + tab.h) {
+          this.menuPreviewDevice = tab.key;
+          G.Audio.uiClick();
+          return true;
+        }
+      }
       return false;
+    }
+
+    /* ---------- unified HUD & overlay button geometry ---------- */
+    hudButtons() {
+      const btns = [
+        { key: 'iron',  x: 18,  y: 604, w: 320, h: 102 },
+        { key: 'mute',  x: 966, y: 20,  w: 46,  h: 46 },
+        { key: 'pause', x: 1020, y: 20, w: 46,  h: 46 },
+      ];
+      if (this.pult && (this.pult.charging || this.pult.aimingHeavy || this._queuedCharge)) {
+        btns.push({ key: 'cancel', x: 18, y: 552, w: 148, h: 42 });
+      }
+      return btns;
+    }
+    isHudPoint(mx, my) {
+      if (this.state !== 'play' || this.paused) return false;
+      for (const b of this.hudButtons()) {
+        if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return true;
+      }
+      return false;
+    }
+    pauseButtons() {
+      return [
+        { key: 'resume',  label: 'RESUME',                                    x: 470, y: 262, w: 340, h: 52, color: '#8ee05c' },
+        { key: 'mute',    label: G.Audio.muted ? 'SOUND: MUTED' : 'SOUND: ON', x: 470, y: 326, w: 340, h: 48, color: G.Audio.muted ? '#ff8080' : '#ffe9a0' },
+        { key: 'restart', label: 'RESTART STAGE',                             x: 470, y: 386, w: 340, h: 48, color: '#86d8ff' },
+        { key: 'quit',    label: 'MAIN MENU',                                 x: 470, y: 446, w: 340, h: 48, color: '#c9cfd6' },
+      ];
+    }
+    pausePick(key) {
+      G.Audio.uiClick();
+      if (key === 'resume') {
+        this.paused = false;
+        if (this.input.lmb || this.input.chargeKeyHold) this._chargeSuppressed = true;
+      } else if (key === 'mute') {
+        G.Audio.toggleMute();
+      } else if (key === 'restart') {
+        this.start(this.stage);
+      } else if (key === 'quit') {
+        this.quitToMenu();
+      }
+    }
+    isCutscenePhase() {
+      const cel = this.celebration;
+      if (!cel) return false;
+      return cel.phase === 'fall' || cel.phase === 'seeya' ||
+        (this.parade && !this.parade.done) ||
+        cel.phase === 'roast' || cel.phase === 'fwshow' || cel.phase === 'fwfinal' || cel.phase === 'confetti';
+    }
+    stageClearButtons() {
+      const cel = this.celebration;
+      if (!cel) return [];
+      if (this.isCutscenePhase()) {
+        return [{ key: 'skip', label: 'SKIP  ▶', x: 1034, y: 654, w: 222, h: 46, color: '#cfe8c2' }];
+      }
+      if (cel.finale) {
+        return [
+          { key: 'menu',   label: 'BACK TO MENU',  x: 336, y: 626, w: 288, h: 56, color: '#ffd23f' },
+          { key: 'replay', label: 'REPLAY FINALE', x: 656, y: 626, w: 288, h: 56, color: '#8ee05c' },
+        ];
+      }
+      return [{ key: 'next', label: `ON TO STAGE ${this.stage + 1}  ▶`, x: 420, y: 516, w: 440, h: 58, color: '#ffd23f' }];
+    }
+    advanceStageClear() {
+      if (this.state !== 'stageClear') return;
+      G.Audio.uiClick();
+      if (this.celebration && this.celebration.phase === 'fall' && this.donFall) {
+        const D = this.donFall;
+        if (D.phase !== 'fall') {
+          // Skip the ramble / collapse / thought straight into the main exit scene
+          // (helicopter pickup on Stage 1, fiery pit swallow on Stage 2) so players
+          // skipping dialogue never accidentally skip past the helicopter scene!
+          D.phase = 'fall';
+          D.t = 0;
+          if (D.mode === 'swallow') {
+            G.Audio.crashBoom(); G.Audio.deathGroan();
+          } else {
+            D.colK = 1; D.pickK = 1; D.thudded = true;
+            G.Audio.heliIn();
+          }
+          if (G.IS3D && G.R3.donFallSync && G.R3.donFall3d) G.R3.donFallSync(D, performance.now() / 1000, 0);
+        } else {
+          this.finishDonFall();
+        }
+      } else if (this.celebration && this.celebration.phase === 'fall') this.finishDonFall();
+      else if (this.celebration && this.celebration.phase === 'seeya') { this.startParade(); this.celebration.phase = 'parade'; }
+      else if (this.parade && !this.parade.done) this.finishParade();
+      else if (this.celebration && (this.celebration.phase === 'roast' || this.celebration.phase === 'fwshow' || this.celebration.phase === 'fwfinal' || this.celebration.phase === 'confetti')) {
+        this.celebration.phase = 'end';
+        if (this.fwQueue) this.fwQueue.length = 0;
+      } else if (this.celebration && this.celebration.finale) this.quitToMenu();
+      else { this.stage++; this.start(this.stage); }
+      this._metaLockT = Math.max(this._metaLockT, 0.35);
     }
 
     /* ---------- spawning ---------- */
@@ -1630,13 +1999,25 @@
         }
       }
     }
+    nextShortZombie() {
+      if (!this.shortBag || !this.shortBag.length) {
+        const deck = G.ZT.shortRoster().slice();
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+        }
+        this.shortBag = deck;
+      }
+      return this.shortBag.pop();
+    }
     spawnZombie(forceType) {
-      // roster weights by stage (zombie_types.js owns the table)
-      const table = G.ZT.spawnTable(this.stage);
       let type = 'shambler';
       if (forceType) {
         type = forceType;
+      } else if (G.SHORT) {
+        type = this.nextShortZombie();
       } else {
+        const table = G.ZT.spawnTable(this.stage);
         const total = table.reduce((a, b) => a + b[1], 0);
         let r = Math.random() * total;
         for (const [t, weight] of table) { r -= weight; if (r <= 0) { type = t; break; } }
@@ -1644,10 +2025,20 @@
       let row = randi(0, G.Board.ROWS - 1);
       // slight bias toward pult's row for pressure
       if (Math.random() < 0.3) row = this.pult.row;
-      this.zombies.push(new Zombie(row, type, this.stage, this.diff.speed));
+      const nz = new Zombie(row, type, this.stage, this.diff.speed);
+      this.zombies.push(nz);
+      if (nz.spec.rally) {
+        const B = G.Board;
+        this.addPopup(B.colX(row, 8.8), B.laneY[row] - 66, 'FLAG RALLY!', '#ffd23f', 20);
+      }
     }
     stageClear() {
       this.state = 'stageClear';
+      // Cover the full 1.1s boss-death slowmo when a Don exit cutscene starts so
+      // leftover combat inputs never skip the scene.
+      this._metaLockT = this.donFall ? 1.25 : 0.45;
+      if (this.pult) { this.pult.charging = false; this.pult.aimingHeavy = false; this.pult.charge = 0; }
+      this._queuedCharge = false;
       const bonus = 500 + this.stage * 250;
       this.score += bonus;
       this.stageBonus = bonus;
@@ -1723,7 +2114,11 @@
         furious: true, furyK: 1, furyT: rand(1.2, 2.4), burpT: 0,
         flames: [], rocks: [],
       };
-      if (G.IS3D && G.R3.donFallInit) G.R3.donFallInit(this.donFall);
+      this.gripe = null;   // clear any lingering rug/cap complaint so the exit scene owns the frame
+      if (G.IS3D && G.R3.donFallInit) {
+        G.R3.donFallInit(this.donFall);
+        if (G.R3.donFallSync && G.R3.donFall3d) G.R3.donFallSync(this.donFall, performance.now() / 1000, 0);
+      }
     }
     updateDonFall(dt) {
       const D = this.donFall;
@@ -1978,58 +2373,86 @@
             bye: SEEYA_BYES[randi(0, SEEYA_BYES.length - 1)],
           };
         } else this.celebration.phase = 'end';
+        this._metaLockT = Math.max(this._metaLockT, 0.6);
       }
     }
-    /* The finale parade. Leg 1: the surviving horde marches out of the
-       garden left→right and the melon-pult CHASES them off the lawn. Leg 2:
-       they return the favour — the pult flees right→left with the horde
-       after it. When everyone is gone, the fireworks spectacular begins. */
+    /* The finale parade. Leg 1: the surviving horde runs out of the garden
+       left→right with the melon-pult CHASING them off the lawn. Leg 2: they
+       return the favour — the pult flees right→left with the horde after it.
+       Only once EVERY character has completely cleared the screen does the
+       roast + fireworks spectacular begin. */
     startParade() {
       const cast = ['flag', 'shambler', 'conehead', 'bucket', 'runner', 'newspaper', 'brute', 'digger'];
       this.parade = {
-        leg: 1, px: -80, done: false,
-        speed: 160,             // a victory lap, not a sprint
+        leg: 1, px: -120, done: false,
+        speed: 240,             // 1.5× brisk chase speed (was 160)
         gap: 118, pauseT: 0,
         cast: cast.map((type, i) => ({
           type, seed: 10 + i * 13, phase: rand(0, 6),
           helmet: type === 'bucket' || type === 'conehead',
         })),
       };
+      // Guard against a late skip tap from the preceding 'seeya' card bleeding into the parade
+      this._metaLockT = Math.max(this._metaLockT, 0.6);
       // 3D: the chase plays on the lawn — build the rigs, stand down the
-      // BOARD pult so the only pult on screen is the one in the chase
-      if (G.IS3D && G.R3.ready && G.R3.paradeInit) G.R3.paradeInit(this.parade.cast);
+      // BOARD pult so the only pult on screen is the one in the chase, and
+      // immediately position everyone off-screen left so frame 0 never flashes at origin
+      if (G.IS3D && G.R3.ready && G.R3.paradeInit) {
+        G.R3.paradeInit(this.parade.cast);
+        this.syncParade3D(this.parade);
+      }
+    }
+    paradeAllCleared(P, dir) {
+      const N = P.cast.length;
+      const margin = 160;   // full character body + outstretched arms + shadow + '!' bubble
+      const is3d = G.IS3D && G.R3 && G.R3.paradeAnchor;
+      const u = px => 5 + (px - 640) / 100;
+      const rows = [2, 1, 2, 3, 2, 1, 3, 2];
+      const screenX = (px, row) => is3d ? G.R3.paradeAnchor(u(px), row).x : px;
+      const ppx = dir > 0 ? P.px - N * P.gap : P.px;
+      const psx = screenX(ppx, 2);
+      if (dir > 0 ? psx <= 1280 + margin : psx >= -margin) return false;
+      for (let i = 0; i < N; i++) {
+        const zpx = dir > 0 ? P.px - i * P.gap : P.px + (i + 1) * P.gap;
+        const zsx = screenX(zpx, rows[i % rows.length]);
+        if (dir > 0 ? zsx <= 1280 + margin : zsx >= -margin) return false;
+      }
+      return true;
+    }
+    syncParade3D(P) {
+      if (!G.IS3D || !G.R3.parade3d) return;
+      const u = px => 5 + (px - 640) / 100;      // screen px → board u (front lanes)
+      const rows = [2, 1, 2, 3, 2, 1, 3, 2];
+      const dir = P.leg === 1 ? 1 : -1;
+      G.R3.paradeSync(
+        P.cast.map((c, i) => ({
+          type: c.type, seed: c.seed, phase: c.phase, helmet: c.helmet, dir,
+          u: P.leg === 1 ? u(P.px - i * P.gap) : u(P.px + (i + 1) * P.gap),
+          row: rows[i % rows.length],
+        })),
+        { u: u(P.leg === 1 ? P.px - P.cast.length * P.gap : P.px), row: 2, dir, hidden: P.leg === 1.5 },
+        performance.now() / 1000,
+      );
     }
     updateParade(rawDt) {
       const P = this.parade;
       if (!P || P.done) return;
-      for (const c of P.cast) c.phase += rawDt * 7.5;   // amble, don't sprint
-      const tail = P.cast.length * P.gap;
+      for (const c of P.cast) c.phase += rawDt * 11.25;   // 1.5× run cycle to match 1.5× speed
       if (P.leg === 1) {
         P.px += P.speed * rawDt;
-        if (P.px - tail > 1280 + 90) { P.leg = 1.5; P.pauseT = 3; }   // the beat
+        // Wait until EVERY zombie AND the chasing pult have completely exited right
+        if (this.paradeAllCleared(P, 1)) { P.leg = 1.5; P.pauseT = 2.0; }
       } else if (P.leg === 1.5) {
-        // a full 3-second breath between the chase out and the payback
+        // brief breath between the chase out and the payback (scaled to 1.5× pace)
         P.pauseT -= rawDt;
-        if (P.pauseT <= 0) { P.leg = 2; P.px = 1280 + 140; G.Audio.waveHorn(); }
+        if (P.pauseT <= 0) { P.leg = 2; P.px = 1280 + 160; G.Audio.waveHorn(); }
       } else if (P.leg === 2) {
         P.px -= P.speed * rawDt;
-        if (P.px + tail + P.gap < -110) this.finishParade();
+        // Wait until the fleeing pult AND EVERY chasing zombie have completely exited left
+        if (this.paradeAllCleared(P, -1)) { this.finishParade(); return; }
       }
       // 3D: push the parade into the lawn every frame
-      if (G.IS3D && G.R3.parade3d) {
-        const u = px => 5 + (px - 640) / 100;      // screen px → board u (front lanes)
-        const rows = [2, 1, 2, 3, 2, 1, 3, 2];
-        const dir = P.leg === 1 ? 1 : -1;
-        G.R3.paradeSync(
-          P.cast.map((c, i) => ({
-            type: c.type, seed: c.seed, phase: c.phase, helmet: c.helmet, dir,
-            u: P.leg === 1 ? u(P.px - i * P.gap) : u(P.px + (i + 1) * P.gap),
-            row: rows[i % rows.length],
-          })),
-          { u: u(P.leg === 1 ? P.px - P.cast.length * P.gap : P.px), row: 2, dir },
-          performance.now() / 1000,
-        );
-      }
+      this.syncParade3D(P);
     }
     finishParade() {
       const P = this.parade;
@@ -2040,6 +2463,7 @@
       this.celebration.phase = 'roast';
       this.celebration.roastT = 0;
       this.fwTimer = 0.2;
+      this._metaLockT = Math.max(this._metaLockT, 0.6);
       // THE CROWD: a loud, ragged cheer — a swelling shush, a chant with
       // "hey!" stabs, hand claps scattered off the beat, whistles — starting
       // NOW, lifting again under the confetti, and hanging on past its end
@@ -2189,7 +2613,12 @@
       this.state = 'gameover';
       this.slowmo = 1.2;
       this.loseT = 0;
+      this._metaLockT = 0.45;
+      this.gameoverFocus = 0;
+      if (this.pult) { this.pult.charging = false; this.pult.aimingHeavy = false; this.pult.charge = 0; }
+      this._queuedCharge = false;
       this.autoQuit = false;
+      this.input.rumble(260, 0.7, 1.0);
       G.Audio.loseSting();
       if (this.score > this.highScore) { this.highScore = this.score; localStorage.setItem('mm_high', String(this.highScore)); }
     }
@@ -2242,41 +2671,189 @@
       }
       return A.rest - wind * clamp(p.charge, 0, 1);
     }
+    toggleHeavy() {
+      const p = this.pult;
+      if (this.ammo <= 0) {
+        this.heavySelected = false;
+        this.addPopupScreen(175, 586, 'NO IRON — GLORY KILLS FORGE +1', '#ff8080', 17);
+        G.Audio.uiClick();
+        return;
+      }
+      this.heavySelected = !this.heavySelected;
+      this._ironFlashT = 0.65;
+      G.Audio.uiClick();
+      this.input.rumble(35, 0.2, 0.25);
+      // Switching munition mid-charge cleanly cancels the in-flight charge
+      if (p && (p.charging || p.aimingHeavy)) {
+        p.charging = false; p.aimingHeavy = false;
+        p.charge = 0; p.dwellT = 0; p.chargeTopGlow = 0;
+        this._chargeSuppressed = true;
+      }
+      const rx = pultRailX(p.row), ry = G.Board.laneY[p.row] - 110 * G.Board.scale(p.row);
+      this.addPopupScreen(rx + 20, ry, this.heavySelected ? 'IRON ARMED!' : 'MELONS',
+        this.heavySelected ? '#ff9c40' : '#b9ff2e', 18);
+    }
+    cancelShot() {
+      const p = this.pult;
+      if (!p) return;
+      const had = p.charging || p.aimingHeavy || this._queuedCharge;
+      p.charging = false; p.aimingHeavy = false;
+      p.charge = 0; p.dwellT = 0; p.chargeTopGlow = 0;
+      this._queuedCharge = false;
+      this._chargeSuppressed = true;
+      if (had) {
+        const rx = pultRailX(p.row), ry = G.Board.laneY[p.row] - 108 * G.Board.scale(p.row);
+        this.addPopupScreen(rx + 18, ry, 'CANCELLED', '#cfe8c2', 15);
+        G.Audio.uiClick();
+      }
+    }
+    fireIronInstant() {
+      const p = this.pult;
+      if (this.ammo > 0) {
+        this.ammo--;
+        this.heavySelected = false;
+        p.charging = false; p.aimingHeavy = false;
+        p.charge = 0; p.dwellT = 0; p.chargeTopGlow = 0;
+        this._queuedCharge = false;
+        if (this.input.lmb || this.input.chargeKeyHold) this._chargeSuppressed = true;
+        this.fire(this.aimThetaDeg(), 15, true); // iron shell: flat fast strike
+        p.recoil = 1.4; p.armSwing = 1;
+        this.input.rumble(140, 0.5, 0.9);
+      } else {
+        const px = this.input.device === 'gamepad' ? pultRailX(p.row) + 40 : this.input.rawMx;
+        const py = this.input.device === 'gamepad' ? G.Board.laneY[p.row] - 90 : this.input.rawMy - 20;
+        this.addPopupScreen(px, py, 'NO IRON!', '#ff8080', 18);
+        G.Audio.uiClick();
+      }
+    }
     updateShooting(dt) {
       const p = this.pult;
       if (this.state !== 'play' || p.dead) return;
       const inp = this.input;
       const canAct = p.jumpT >= 1;
-      if (canAct && inp.lmb && !p.charging) {
-        p.charging = true; p.charge = 0; p.dwellT = 0; p.chargeTopGlow = 0; p.lastQ = -1;
-      }
-      if (p.charging) {
-        if (!inp.lmb) {
-          // release → fire at the CURRENT charge (speed) and aimed angle
-          p.charging = false;
-          this.fire(this.aimThetaDeg(), this.powerSpeed(p.charge), false);
-          p.charge = 0; p.dwellT = 0;
+      if (this.ammo <= 0) this.heavySelected = false;
+
+      // 1. Check on-screen HUD buttons FIRST so tapping Iron/Mute/Pause/Cancel never fires
+      if (inp.lmbPressed) {
+        for (const b of this.hudButtons()) {
+          if (inp.rawMx >= b.x && inp.rawMx <= b.x + b.w && inp.rawMy >= b.y && inp.rawMy <= b.y + b.h) {
+            this._pointerChargeOwned = false;
+            if (b.key === 'pause') {
+              this.paused = true;
+              this.pauseFocus = 0;
+              p.charging = false; p.aimingHeavy = false; p.charge = 0; p.dwellT = 0;
+              this._queuedCharge = false;
+              G.Audio.uiClick();
+            } else if (b.key === 'mute') {
+              G.Audio.toggleMute();
+              G.Audio.uiClick();
+            } else if (b.key === 'iron') {
+              this.toggleHeavy();
+            } else if (b.key === 'cancel') {
+              this.cancelShot();
+            }
+            return;
+          }
         }
       }
-      if (canAct && inp.rmbPressed) {
+
+      // 2. Toggle Iron Shell (E / Shift / Gamepad Y)
+      if (inp.heavyTogglePressed) this.toggleHeavy();
+
+      // 3. Cancel active charge (2nd touch finger / C / X / Gamepad B)
+      if (inp.cancelPressed && (p.charging || p.aimingHeavy || this._queuedCharge)) {
+        this.cancelShot();
+      }
+
+      // 4. Instant Iron Shell fire (RMB / Gamepad X or LT)
+      if (canAct && inp.heavyInstantPressed) {
+        this.fireIronInstant();
+        return;
+      }
+
+      // 5. Primary playfield press (Touch / Mouse LMB): hop lane if pressing a different lane
+      let quickTapOnCurrent = false;
+      if (inp.lmbPressed) {
+        const b = inp.pointerToBoard(inp.rawMx, inp.rawMy);
+        const wantHop = b.onBoard && inp.pointerRowActive && b.row !== p.row;
+        this._pointerChargeOwned = true;
+        if (wantHop) {
+          if (canAct) { p.startJump(b.row, this); this._queuedRow = null; }
+          else this._queuedRow = b.row;
+          // Hold past landing (+ short grace beat) to auto-charge in the new lane;
+          // a quick tap hops cleanly without accidentally firing a zero-power dribble!
+          this._queuedCharge = true;
+          this._hopChargeDelay = 0.08;
+        } else {
+          this._queuedRow = null;
+          this._queuedCharge = false;
+          this._hopChargeDelay = 0;
+          if (!inp.lmb && inp.lmbReleased) quickTapOnCurrent = true;
+        }
+      }
+      if (canAct && this._queuedRow != null) {
+        const qr = this._queuedRow;
+        this._queuedRow = null;
+        if (qr !== p.row) { p.startJump(qr, this); return; }
+      }
+
+      // Quick tap on current lane while Iron is armed fires the Iron Shell immediately
+      if (canAct && quickTapOnCurrent && this.heavySelected && this.ammo > 0 && !this._chargeSuppressed) {
+        this.ammo--;
+        this.heavySelected = false;
+        this.fire(this.aimThetaDeg(), 15, true);
+        p.recoil = 1.4; p.armSwing = 1;
+        inp.rumble(140, 0.5, 0.9);
+        this._pointerChargeOwned = false;
+        return;
+      }
+
+      // 6. Unified hold-to-charge (Touch / LMB / Space / Gamepad A or RT)
+      const pointerHold = inp.lmb && this._pointerChargeOwned;
+      const holdActive = pointerHold || inp.chargeKeyHold;
+      if (!holdActive) {
+        this._chargeSuppressed = false;
+        this._pointerChargeOwned = false;
+        this._queuedCharge = false;
+        this._hopChargeDelay = 0;
+      }
+
+      if (canAct && this._queuedCharge && this._hopChargeDelay > 0) {
+        this._hopChargeDelay = Math.max(0, this._hopChargeDelay - dt);
+      }
+
+      if (canAct && holdActive && !this._chargeSuppressed && !p.charging && !p.aimingHeavy && this._hopChargeDelay <= 0) {
+        this._queuedCharge = false;
+        if (this.heavySelected && this.ammo > 0) {
+          p.aimingHeavy = true;
+        } else {
+          p.charging = true; p.charge = 0; p.dwellT = 0; p.chargeTopGlow = 0; p.lastQ = -1;
+        }
+      }
+
+      // 7. Release → lob regular melon OR fire armed Iron Shell
+      if (p.aimingHeavy && !holdActive) {
+        p.aimingHeavy = false;
         if (this.ammo > 0) {
           this.ammo--;
-          p.charging = false; p.charge = 0; p.dwellT = 0; // heavy shot cancels charge
-          p.chargeTopGlow = 0;
-          this.fire(this.aimThetaDeg(), 15, true); // iron shell: flat fast strike
+          this.heavySelected = false;
+          this.fire(this.aimThetaDeg(), 15, true);
           p.recoil = 1.4; p.armSwing = 1;
-        } else {
-          this.addPopupScreen(this.input.mx, this.input.my - 20, 'NO IRON!', '#ff8080', 18);
-          G.Audio.uiClick();
+          inp.rumble(140, 0.5, 0.9);
         }
       }
+      if (p.charging && !holdActive) {
+        p.charging = false;
+        const speed = this.powerSpeed(p.charge);
+        const ch = p.charge;
+        this.fire(this.aimThetaDeg(), speed, false);
+        inp.rumble(65, 0.18 + ch * 0.28, 0.3 + ch * 0.45);
+        p.charge = 0; p.dwellT = 0;
+      }
     }
-    // AIM — mouse X across the board maps to launch angle 10°..80°.
+    // AIM — unified launch angle 10°..80° across Touch, Mouse, Keyboard, and Gamepad.
     aimThetaDeg() {
-      const B = G.Board;
-      const x0 = B.colX(this.pult.row, 0);
-      const u = clamp((this.input.mx - x0) / B.colW, 0, B.COLS);
-      return G.ANGLE_MIN + (u / B.COLS) * (G.ANGLE_MAX - G.ANGLE_MIN);
+      return clamp(this.input.aimAngle, G.ANGLE_MIN, G.ANGLE_MAX);
     }
     // POWER — charge 0..1 maps to launch speed vMin..vMax.
     powerSpeed(c) { const P = G.POWER; return P.vMin + (P.vMax - P.vMin) * clamp(c, 0, 1); }
@@ -2407,8 +2984,13 @@
         return;
       }
       if (pr.hitsDone === 1 && pr.highArc) {
-        // HIGH ARC: over the shield, straight down on the head — armor piece #1 evaded
-        if (z.shield) { z.shield = false; this.shieldBreakFX(z, true, true); }
+        // PvZ Catapult Rule: HIGH ARC lobs OVER a Screen Door straight onto the head!
+        // For other front armors (paper/pads/pole), plunging strike smashes past them too.
+        if (z.shield && z.frontArmor && z.frontArmor.kind === 'screen') {
+          this.addPopup(sx, syTop - 44, 'OVER DOOR!', '#b9ff2e', 18);
+        } else if (z.shield) {
+          z.shield = false; this.shieldBreakFX(z, true, true);
+        }
         this.headHit(z, sx, true, true, pr.glowing);
         // bounce into splash second hit
         pr.h = Math.max(pr.h, 0.9);
@@ -2456,22 +3038,112 @@
       const bd = z.spec.boss;
       const sx = B.colX(z.row, z.u);
       const bands = z.hitBands();
-      const hy = B.laneY[z.row] - B.heightPx(z.row, bands.head + (bands.top - bands.head) * 0.45);
+      // Align head hitbox zones to the rendered figure (3D scales walkers to 141px vs 2D 168px)
+      const visScale = G.IS3D ? (141 / 168) : 1.0;
+      const visHeadBot = bands.head * visScale;         // collar / chin line (~4.23u 3D, ~5.04u 2D)
+      const visHeadTop = bands.top * visScale;          // crown / cap top (~8.0-8.3u 3D, ~9.5-9.9u 2D)
+      // Explosive headshots ONLY trigger on the UPPER HALF of his head (eyes/forehead/hair/cap)!
+      const upperHeadH = Math.min(6.45, visHeadBot + (visHeadTop - visHeadBot) * 0.50);
+      const hy = B.laneY[z.row] - B.heightPx(z.row, visHeadBot + (visHeadTop - visHeadBot) * 0.74);
+      const lowHy = B.laneY[z.row] - B.heightPx(z.row, visHeadBot + (visHeadTop - visHeadBot) * 0.25);
+      const by = B.laneY[z.row] - B.heightPx(z.row, clamp(pr.h, 0.5, visHeadBot * 0.85));
       const high = !!pr.highArc;
       const iron = !!pr.heavy;
-      const top = high || iron;              // iron strikes count as a high arc
-      const label = iron ? 'IRON' : high ? 'HIGH ARC' : 'HIT';
+      const top = high || iron;                         // high-arc / iron power modifier
+      // Strict height-based zones: NO `|| top` bypass — lower hits never explode the head!
+      const isUpperHead = pr.h >= upperHeadH;
+      const isLowerHead = !isUpperHead && pr.h >= visHeadBot;
+      const label = isUpperHead
+        ? (iron ? 'IRON HEADSHOT!' : high ? 'HIGH HEADSHOT!' : 'HEADSHOT!')
+        : isLowerHead ? 'LOW HIT' : 'BODY HIT';
 
-      // every hit rocks him. A high hit shakes the whole body hard enough to
-      // read from the far lane — that shake IS the boss's stagger.
-      z.shakeAmp = Math.max(z.shakeAmp, top ? 1.05 : 0.45);
+      // ---- DANCE MOVE INVINCIBILITY AURA: while Donald performs YMCA, accordion hands,
+      // OK-pinch, thumbs-up, or crowd-point, his glowing golden aura deflects ALL shots!
+      // Once the move ends, the aura vanishes and he is vulnerable as usual.
+      if (z.isBossDancing()) {
+        z.auraHitFlash = 1.0;
+        const ay = clamp(pr.h, 0.6, visHeadTop);
+        const hitY = B.laneY[z.row] - B.heightPx(z.row, ay);
+        G.Audio.bossAuraDeflect();
+        this.camera.kick(2.5);
+        // Golden shield deflection sparks
+        for (let i = 0; i < 16; i++) {
+          const a = rand(0, Math.PI * 2);
+          const sp = rand(90, 280);
+          this.particles.push(new Particle({
+            x: sx + rand(-18, 18), y: hitY + rand(-14, 14),
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+            g: 180, life: rand(0.24, 0.48), size: rand(3.5, 8.0),
+            type: 'dot',
+            color: pick(['#fffbe0', '#ffe45e', '#ffbf2e', '#ffffff']),
+          }));
+        }
+        const moveTag = z.idleKind === 'ymca' ? 'YMCA AURA'
+          : z.idleKind === 'accordion' ? 'ACCORDION AURA'
+          : z.idleKind === 'okpinch' ? 'TREMENDOUS AURA'
+          : z.idleKind === 'thumbs' ? 'THUMBS-UP AURA'
+          : 'RALLY AURA';
+        this.addPopup(sx, hitY - 36, `${moveTag} · INVINCIBLE!`, '#ffe866', 21);
+        this.groundSplash(pr);
+        pr.dead = true;
+        return;
+      }
+
       z.shakeK = 1;
-      z.hitFlash = 0.5;
-      this.camera.kick(top ? 9 : 3);
-      G.Audio.bossThud(top);
+      z.hitFlash = isUpperHead ? 0.85 : isLowerHead ? 0.45 : 0.30;
+
+      if (isUpperHead) {
+        // UPPER-HEAD CRITICAL HIT: startled + frozen a full half-second LONGER,
+        // pronounced head-snap flinch, and big explosive firepower!
+        z.freezeT = Math.max(z.freezeT || 0, 0.65);
+        z.startledT = 0.65;
+        z.flinchKind = 'head';
+        z.flinchDur = 0.55;
+        z.flinchT = 0.55;
+        z.flinchAmp = top ? 1.25 : 1.0;
+        z.shakeAmp = Math.max(z.shakeAmp, top ? 1.55 : 1.20);
+        z.idleKind = null;
+        z.danceSteps = 0; z.danceMinU = -Infinity;
+        z.idleNext = Math.max(z.idleNext, 0.75);
+        this.camera.kick(top ? 13 : 9);
+        this.camera.hitFlash(top ? 0.22 : 0.16, '#ff7a20');
+        this.hitstop = top ? 0.055 : 0.04;
+        G.Audio.bossHeadBoom(top);
+        this.bossHeadExplosion(sx, hy, top);
+        if (G.IS3D && G.R3.spawnBossExplosion) G.R3.spawnBossExplosion(z, top);
+      } else if (isLowerHead) {
+        // LOWER-HEAD HIT (chin / mouth / cheeks): moderate flinch only, NO explosion, weaker impact
+        z.freezeT = Math.max(z.freezeT || 0, 0.22);
+        z.flinchKind = 'body';
+        z.flinchDur = 0.28;
+        z.flinchT = 0.28;
+        z.flinchAmp = 0.45;
+        z.shakeAmp = Math.max(z.shakeAmp, 0.42);
+        this.camera.kick(3.5);
+        G.Audio.bossThud(false);
+        this.sparks(sx, lowHy, 7);
+      } else {
+        // BODY SHOT ON DONALD: slight flinch only, brief minor thud, no explosion
+        z.freezeT = Math.max(z.freezeT || 0, 0.10);
+        z.flinchKind = 'body';
+        z.flinchDur = 0.22;
+        z.flinchT = 0.22;
+        z.flinchAmp = 0.30;
+        z.shakeAmp = Math.max(z.shakeAmp, 0.24);
+        this.camera.kick(2);
+        G.Audio.bossThud(false);
+        this.sparks(sx, by, 4);
+      }
+
+      const popY = isUpperHead ? hy : isLowerHead ? lowHy : by;
 
       if (z.magaOn) {
-        if (top) { z.magaHigh++; z.magaHits += 3; } else z.magaHits++;
+        if (isUpperHead) {
+          if (top) { z.magaHigh++; z.magaHits += 3; } else z.magaHits += 2;
+        } else {
+          // Lower head / body hits are less powerful and don't trigger the high-arc cap shortcut
+          z.magaHits += (isLowerHead && iron) ? 2 : 1;
+        }
         if (z.magaHigh >= bd.magaHigh || z.magaHits >= bd.magaHits) {
           z.magaOn = false;
           this.bossPhaseBeat(z, sx, hy - 40, 'CAP OFF!', '#ff5555');
@@ -2480,21 +3152,23 @@
           this.bossPropFly(z, '#c62828', 1.35);
           this.bossGripe(z, CAP_GRIPE, '#ff8080');   // he WILL be heard about this
         } else {
-          this.sparks(sx, hy - 36, top ? 13 : 6);
-          this.addPopup(sx, hy - 42, `${label} · CAP ${Math.max(0, bd.magaHits - z.magaHits)}`, '#ff8080', 21);
+          if (isUpperHead) this.sparks(sx, hy - 36, top ? 18 : 12);
+          this.addPopup(sx, popY - 42,
+            `${label} · CAP ${Math.max(0, bd.magaHits - z.magaHits)}`,
+            isUpperHead ? '#ff9e3d' : '#ff8080', isUpperHead ? 24 : 17);
         }
         this.groundSplash(pr); pr.dead = true;
         return;
       }
 
       if (z.toupeeOn) {
-        if (!top) {
-          // the rug is the weak point, and the weak point is the ARC: a flat
-          // shot slides off it. Say so — silence here reads as a bug.
-          this.sparks(sx, hy - 38, 8);
+        if (!top || !isUpperHead) {
+          // Only high-arc / iron hits landing high on the upper head rip the rug!
+          this.sparks(sx, popY - 24, isUpperHead ? 10 : 5);
           G.Audio.shieldClink();
-          this.addPopup(sx, hy - 44, 'BOUNCE! ARC IT HIGH', '#cfe8ff', 20);
-          this.camera.kick(2);
+          const msg = isUpperHead ? 'STARTLED! ARC HIGH FOR RUG'
+            : top ? 'AIM HIGHER — HIT TOP OF HEAD!' : 'BOUNCE! ARC HIGH ON HEAD';
+          this.addPopup(sx, popY - 40, msg, isUpperHead ? '#ffd23f' : '#cfe8ff', isUpperHead ? 21 : 17);
           this.groundSplash(pr); pr.dead = true;
           return;
         }
@@ -2507,23 +3181,69 @@
           this.bossPropFly(z, '#f0d071', 1.5);
           this.bossGripe(z, RUG_GRIPE, '#d8a92a');   // the rug has its own lobby
         } else {
-          this.sparks(sx, hy - 40, 12);
+          this.sparks(sx, hy - 40, 16);
           this.addPopup(sx, hy - 46,
-            `HIGH ARC · RUG ${bd.toupeeHigh - z.toupeeHigh}`, '#ffe9a0', 22);
+            `BOOM! RUG ${bd.toupeeHigh - z.toupeeHigh}`, '#ffe9a0', 24);
         }
         this.groundSplash(pr); pr.dead = true;
         return;
       }
 
-      // ---- BARE: the normal kill economy ----
-      if (top) { z.bodyHigh++; z.bodyHits += 3; } else z.bodyHits++;
+      // ---- BARE: upper-head hits are explosive & strongest; lower/body hits deal reduced damage ----
+      if (isUpperHead) {
+        if (top) { z.bodyHigh++; z.bodyHits += 3; } else z.bodyHits += 2;
+      } else {
+        z.bodyHits += (iron && isLowerHead) ? 2 : 1;
+      }
       if (z.bodyHigh >= bd.bodyHigh || z.bodyHits >= bd.bodyHits) {
         this.killZombie(z, 'boss');
       } else {
-        this.bloodBurst(sx, hy, top ? 18 : 12);
-        this.addPopup(sx, hy - 16, `${label} · ${Math.max(0, bd.bodyHits - z.bodyHits)} TO GO`, '#ff5555', 20);
+        this.bloodBurst(sx, popY, isUpperHead ? 18 : isLowerHead ? 9 : 6);
+        this.addPopup(sx, popY - 18,
+          `${label} · ${Math.max(0, bd.bodyHits - z.bodyHits)} TO GO`,
+          isUpperHead ? '#ffb830' : '#ff6b6b', isUpperHead ? 24 : 17);
       }
       this.groundSplash(pr); pr.dead = true;
+    }
+    /* Fiery explosive burst for headshots on Donald — dramatically stronger
+       firepower & visual blast than a body shot! */
+    bossHeadExplosion(sx, sy, heavy) {
+      const k = heavy ? 1.35 : 1.0;
+      // Expanding incandescent shockwave + flame embers
+      const nFire = Math.round(26 * k);
+      for (let i = 0; i < nFire; i++) {
+        const a = rand(0, Math.PI * 2);
+        const sp = rand(90, 340) * k;
+        this.particles.push(new Particle({
+          x: sx + rand(-10, 10), y: sy + rand(-10, 10),
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(20, 90),
+          g: 260, life: rand(0.28, 0.62), size: rand(5, 13) * k,
+          type: 'dot',
+          color: pick(['#fff8c4', '#ffe04a', '#ff8c1a', '#ff4510', '#ff6818']),
+        }));
+      }
+      // Flying hot sparks & debris streaks
+      const nSpark = Math.round(18 * k);
+      for (let i = 0; i < nSpark; i++) {
+        const a = rand(0, Math.PI * 2);
+        const sp = rand(180, 460) * k;
+        this.particles.push(new Particle({
+          x: sx, y: sy,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+          g: 520, vr: rand(-18, 18), life: rand(0.35, 0.72), size: rand(2.5, 5.5) * k,
+          type: 'chunk',
+          color: pick(['#fff4a0', '#ffaa22', '#ff4010']),
+        }));
+      }
+      // Rising dark smoke puffs
+      for (let i = 0; i < Math.round(10 * k); i++) {
+        this.particles.push(new Particle({
+          x: sx + rand(-18, 18), y: sy + rand(-12, 12),
+          vx: rand(-55, 55), vy: rand(-120, -45),
+          g: -30, life: rand(0.45, 0.85), size: rand(10, 20) * k,
+          type: 'dot', color: pick(['rgba(60,48,42,0.75)', 'rgba(90,64,46,0.65)']),
+        }));
+      }
     }
     /* A phase change is the loudest beat in the fight: freeze, shake the
        camera, flash, and let the popup land before anything else happens. */
@@ -2574,85 +3294,109 @@
       const hy = B.laneY[z.row] - B.heightPx(z.row, bands.head + (bands.top - bands.head) * 0.45);
       if (z.helmet) {
         const ha = z.headArmor || { label: 'HELMET', hits: 1 };
-        z.helmetHits--;                    // every head hit loosens it
-        z.dents++;
+        // Metal hats & traffic cones are genuinely resistant: regular headshots chip 1,
+        // strong/high-arc lobs chip 2 (instead of 1-shotting a 7-hit steel bucket!)
+        const dmg = (glowPop || fromHighArc) ? 2 : 1;
+        z.helmetHits = Math.max(0, z.helmetHits - dmg);
+        z.dents += dmg;
         z.hitFlash = 0.5;
-        z.helmetWobble = 0.4;
+        z.helmetWobble = 0.45;
         z.stagger();
         G.Audio.helmetClank();
-        this.sparks(sx, hy - 30, 8);
+        this.sparks(sx, hy - 30, ha.kind === 'cone' ? 5 : 12);
         this.debris(sx, hy - 30, ha.kind === 'cone' ? '#e8752a' : '#9aa3ad', 7);
-        if (z.helmetHits <= 0 || glowPop) {
-          // last hit knocks it off — and a GLOWING lob rips it straight off.
-          // The pop gets its OWN beat: hitstop + a big popup + flying steel.
+        if (z.helmetHits <= 0) {
           z.helmet = false;
           z.helmetHits = 0;
           this.hitstop = 0.06;
-          const suffix = glowPop ? ' GLOW!' : (fromHighArc ? ' -1 x2' : ' -1');
+          const suffix = glowPop ? ' GLOW!' : (fromHighArc ? ' x2' : '!');
           this.addPopup(sx, hy - 44, `${ha.label} OFF${suffix}`, '#ff9e3d', 24);
           this.helmetFlyFX(sx, hy - 30);
         } else {
-          this.addPopup(sx, hy - 44, fromHighArc ? `${ha.label} ${z.helmetHits}/${ha.hits} x2` : `${ha.label} ${z.helmetHits}/${ha.hits}`, '#ff9e3d', 18);
+          this.addPopup(sx, hy - 44,
+            `${ha.label} ${z.helmetHits}/${ha.hits}${dmg > 1 ? ' -2' : ''}`, '#ff9e3d', 18);
         }
         this.camera.kick(3);
         this.hitstop = 0.04;
       } else {
         z.hp--;
-        z.state = 'kneel';
-        z.kneelTimer = KNEEL_SECONDS;
-        z.gloryReady = true;
-        z.hitFlash = 0.6;
-        G.Audio.headBonk();
-        G.Audio.knockdown();
-        this.bloodBurst(sx, hy, 10);
-        this.addPopup(sx, hy - 40, fromHighArc ? '-1 HEAD x2' : '-1 HEAD', '#ff9e3d', 20);
-        this.addPopup(sx + 4, hy - 66, 'GLORY!', '#b9ff2e', 22);
-        this.camera.kick(5);
-        this.hitstop = 0.05;
+        // Large Football Brute refuses to kneel until weakened below half HP!
+        if (z.spec.heavyBody && z.hp > Math.ceil(z.maxHp * 0.45)) {
+          z.hitFlash = 0.6;
+          z.stagger();
+          G.Audio.headBonk();
+          this.bloodBurst(sx, hy, 10);
+          this.addPopup(sx, hy - 40, fromHighArc ? '-1 HEAD x2' : '-1 HEAD', '#ff9e3d', 20);
+          this.camera.kick(4);
+        } else {
+          z.state = 'kneel';
+          z.kneelTimer = KNEEL_SECONDS;
+          z.gloryReady = true;
+          z.hitFlash = 0.6;
+          G.Audio.headBonk();
+          G.Audio.knockdown();
+          this.bloodBurst(sx, hy, 10);
+          this.addPopup(sx, hy - 40, fromHighArc ? '-1 HEAD x2' : '-1 HEAD', '#ff9e3d', 20);
+          this.addPopup(sx + 4, hy - 66, 'GLORY!', '#b9ff2e', 22);
+          this.camera.kick(5);
+          this.hitstop = 0.05;
+        }
+        if (z.hp <= 0) this.killZombie(z, 'normal', fromHighArc);
       }
       this.registerHit();
     }
     bodyHit(z, sx, sy, label = '-1', fromHighArc = false, glowPop = false) {
       const hadShield = z.shield;
-      if (z.shield) { // splash/body hit drops the shield outright
+      if (z.shield && !(z.frontArmor && z.frontArmor.kind === 'screen')) {
         this.shieldBreakFX(z, true, fromHighArc);
       }
       if (z.helmet) {
+        // Zombies wearing a metal hat or traffic cone are more resistant: body
+        // shots only rattle the headgear slightly and do NOT pop metal hats in 1 hit!
         const ha = z.headArmor || { label: 'HELMET', hits: 1 };
-        z.helmetHits--;                  // every body hit shakes it loose too
-        z.dents++;                       // and shows on the armour itself
-        z.helmetWobble = 0.3;
-        if (z.helmetHits <= 0 || glowPop) {
+        z.helmetWobble = 0.25;
+        // Every 2nd body hit loosens the helmet by 1 (and headshots do full armor damage)
+        z._bodyChip = (z._bodyChip || 0) + 1;
+        if (z._bodyChip >= 2) {
+          z._bodyChip = 0;
+          z.helmetHits = Math.max(0, z.helmetHits - 1);
+          z.dents++;
+        }
+        if (z.helmetHits <= 0) {
           z.helmet = false;
           z.helmetHits = 0;
-          this.hitstop = 0.06;
+          this.hitstop = 0.05;
           G.Audio.helmetClank();
-          this.debris(sx, sy - 24, ha.kind === 'cone' ? '#e8752a' : '#9aa3ad', 10);
-          this.addPopup(sx, sy - 40, glowPop ? `${ha.label} OFF GLOW!` : (fromHighArc ? `${ha.label} OFF x2` : `${ha.label} OFF!`), '#ffd23f', 22);
+          this.debris(sx, sy - 24, ha.kind === 'cone' ? '#e8752a' : '#9aa3ad', 9);
+          this.addPopup(sx, sy - 40, `${ha.label} OFF!`, '#ffd23f', 22);
           this.helmetFlyFX(sx, sy - 24);
         } else {
-          // counter rides HIGH above the '-1' and stays a SUPPORTING whisper —
-          // the dents and tilt on the armour are the primary read
           this.addPopup(sx, sy - 58, `${ha.label} ${z.helmetHits}/${ha.hits}`, '#ffd23f', 12);
         }
-      } else if (glowPop && !hadShield && z.state !== 'kneel' && z.state !== 'die' && z.state !== 'glorydie') {
-        // GLOWING hit on an unprotected body: the stun bonus — knocked to its
-        // knees even without the head-shot rule (a glowing HEAD hit already
-        // kneels). The armour must have been off BEFORE the hit for this to
-        // count: a glow strike that only breaks a door doesn't stun.
+      } else if (glowPop && !hadShield && !z.spec.heavyBody && z.state !== 'kneel' && z.state !== 'die' && z.state !== 'glorydie') {
         z.state = 'kneel';
         z.kneelTimer = KNEEL_SECONDS;
         z.gloryReady = true;
         z.hitFlash = 0.6;
         this.addPopup(sx, sy - 58, 'STUN!', '#b9ff2e', 18);
       }
-      z.hp--;
+      // Head-armored zombies (metal hat / traffic cone) also resist body damage slightly:
+      // absorb 1st hit on armor resilience (every 2nd body hit while helmet is on deals 0 HP, soaking it!)
+      let hpLoss = 1;
+      if (z.helmet && (z._bodyChip === 1)) {
+        hpLoss = 0;
+        G.Audio.helmetClank();
+        this.sparks(sx, sy - 10, 5);
+        this.addPopup(sx, sy - 14, 'ARMORED!', '#ffd23f', 16);
+      }
+      z.hp -= hpLoss;
       z.hitFlash = 0.55;
       z.stagger();
-      G.Audio.splat();
-      this.bloodBurst(sx, sy - 6, 12);
-      // the '-1' drops LOW so it never buries the armour popups above it
-      this.addPopup(sx, sy - 14, fromHighArc ? `${label} x2` : label, '#ff5555', 20);
+      if (hpLoss > 0) {
+        G.Audio.splat();
+        this.bloodBurst(sx, sy - 6, 12);
+        this.addPopup(sx, sy - 14, fromHighArc ? `${label} x2` : label, '#ff5555', 20);
+      }
       this.camera.kick(2.5);
       this.registerHit();
       if (z.hp <= 0) this.killZombie(z, 'normal', fromHighArc);
@@ -2684,16 +3428,20 @@
       this.debris(sx, sy, debrisCol, 12);
       this.sparks(sx, sy, 6);
       if (kind === 'paper') {
-        // tearing the paper off enrages him — the classic sprinter
+        // Classic PvZ Newspaper Zombie: freezes briefly in outraged "?" shock, then sprints berserk!
         z.angry = true;
-        z.lean = 0.09;
-        G.Audio.knockdown();
-        this.addPopup(sx, sy - 46, z.spec.rage ? z.spec.rage.label : 'ENRAGED!', '#ff5555', 24);
-        this.camera.kick(4);
+        z.shockT = 0.65;
+        z.holdDur = 0.45 / z.speedMult;
+        z.lean = 0.12;
+        G.Audio.newspaperShock();
+        this.addPopup(sx, sy - 66, '?!', '#ffe040', 30);
+        this.addPopup(sx, sy - 42, z.spec.rage ? z.spec.rage.label : 'ENRAGED!', '#ff5555', 24);
+        this.camera.kick(5);
       }
       if (kind === 'pole') {
         z.poleBroken = true;
-        this.addPopup(sx, sy - 46, 'POLE SNAPPED', '#cfe8ff', 18);
+        z.holdDur = 2.6 / z.speedMult;
+        this.addPopup(sx, sy - 46, 'POLE SNAPPED!', '#cfe8ff', 18);
       }
       this.addPopup(sx, sy - 24, fromHighArc ? `${label} DOWN x2` : `${label} DOWN`, '#ffd23f', 18);
       this.camera.kick(3);
@@ -2729,6 +3477,8 @@
         z.dieT = 0;
         this.stageStats.glory++;
         this.ammo = Math.min(IRON_MAX, this.ammo + 1);
+        this._ironFlashT = 1.2;
+        this.input.rumble(90, 0.4, 0.7);
         this.score += Math.floor(500 * this.multiplier());
         this.slowmo = 0.5;
         this.hitstop = 0.09;
@@ -2879,20 +3629,80 @@
     /* ---------- main update ---------- */
     update(rawDt) {
       const time = performance.now() / 1000;
-      // global keys (checked even while paused)
-      if (this.input.keyPressed['p'] || this.input.keyPressed['escape']) {
-        if (this.state === 'play') { this.paused = !this.paused; G.Audio.uiClick(); }
+      const inp = this.input;
+      if (this._metaLockT > 0) this._metaLockT = Math.max(0, this._metaLockT - rawDt);
+      if (this._ironFlashT > 0) this._ironFlashT = Math.max(0, this._ironFlashT - rawDt);
+
+      // global actions (checked even while paused)
+      if (inp.pausePressed && this.state === 'play') {
+        this.paused = !this.paused;
+        this.pauseFocus = 0;
+        if (this.paused && this.pult) {
+          this.pult.charging = false; this.pult.aimingHeavy = false;
+          this.pult.charge = 0; this.pult.dwellT = 0; this._queuedCharge = false;
+        } else if (!this.paused && (inp.lmb || inp.chargeKeyHold)) {
+          this._chargeSuppressed = true;
+        }
+        G.Audio.uiClick();
       }
-      if (this.input.keyPressed['m']) G.Audio.toggleMute();
-      if (this.input.keyPressed['r'] && this.state === 'play') this.start(this.stage);
-      // difficulty pick: buttons in the menu, or keys 1 / 2 / 3
+      if (inp.mutePressed) G.Audio.toggleMute();
+      if (inp.restartPressed && this.state === 'play') this.start(this.stage);
+
+      // Menu input: Touch, Mouse, Keyboard (1/2/3, Arrows, Enter/Space), and Gamepad
       if (this.state === 'menu') {
+        const diffOrder = ['veryeasy', 'easy', 'hard'];
         const kmap = { '1': 'veryeasy', '2': 'easy', '3': 'hard' };
         for (const k in kmap) {
-          if (this.input.keyPressed[k]) { this.setDifficulty(kmap[k]); }
+          if (inp.keyPressed[k]) this.setDifficulty(kmap[k]);
+        }
+        if (inp.menuNavX !== 0) {
+          const idx = diffOrder.indexOf(this.diffKey);
+          const next = clamp(idx + inp.menuNavX, 0, diffOrder.length - 1);
+          if (next !== idx) this.setDifficulty(diffOrder[next]);
+        }
+        if (inp.lmbPressed) {
+          if (!this.menuClick(inp.rawMx, inp.rawMy)) {
+            G.Audio.uiClick();
+            this.start(1);
+            return;
+          }
+        }
+        if (inp.confirmPressed) {
+          G.Audio.uiClick();
+          this.start(1);
+          return;
         }
       }
-      if (this.paused && this.state === 'play') return;
+
+      // Pause overlay navigation: Touch, Mouse, Keyboard, Gamepad
+      if (this.paused && this.state === 'play') {
+        const pbtns = this.pauseButtons();
+        if (inp.laneStep !== 0) {
+          this.pauseFocus = (this.pauseFocus + inp.laneStep + pbtns.length) % pbtns.length;
+          G.Audio.uiClick();
+        }
+        if (inp.backPressed) {
+          this.pausePick('resume');
+          return;
+        }
+        if (inp.heavyTogglePressed && inp.device === 'gamepad') {
+          this.pausePick('mute');
+          return;
+        }
+        if (inp.lmbPressed) {
+          for (const b of pbtns) {
+            if (inp.rawMx >= b.x && inp.rawMx <= b.x + b.w && inp.rawMy >= b.y && inp.rawMy <= b.y + b.h) {
+              this.pausePick(b.key);
+              return;
+            }
+          }
+        }
+        if (inp.confirmPressed) {
+          this.pausePick(pbtns[this.pauseFocus].key);
+          return;
+        }
+        return;
+      }
       // slow-mo & hitstop
       let dt = rawDt;
       if (this.hitstop > 0) { this.hitstop -= rawDt; dt = 0; }
@@ -3001,22 +3811,61 @@
       if (this.state !== 'menu' && !this.pult.dead) this.pult.update(dt, this);
     }
     handleMetaInput() {
-      if (this.input.keyPressed['enter']) {
-        if (this.state === 'stageClear') {
-          if (this.celebration && this.celebration.phase === 'fall') this.finishDonFall();  // skip the eulogy
-          else if (this.celebration && this.celebration.phase === 'seeya') { this.startParade(); this.celebration.phase = 'parade'; }  // skip the card → the chase
-          else if (this.parade && !this.parade.done) this.finishParade();             // skip the chase
-          else if (this.celebration && (this.celebration.phase === 'roast' || this.celebration.phase === 'fwshow' || this.celebration.phase === 'fwfinal' || this.celebration.phase === 'confetti')) { // skip the roast / send-off / finale / rain
-            this.celebration.phase = 'end';
-            if (this.fwQueue) this.fwQueue.length = 0;   // no scored beat fires late
-          }
-          else if (this.celebration && this.celebration.finale) this.quitToMenu(); // THE END — menu
-          else { this.stage++; this.start(this.stage); }
-        } else this.start(this.stage);
+      const inp = this.input;
+      if (inp.mutePressed) G.Audio.toggleMute();
+      if (this._metaLockT > 0) return;
+
+      if (this.state === 'gameover') {
+        if (inp.menuNavX !== 0) {
+          this.gameoverFocus = clamp(this.gameoverFocus + inp.menuNavX, 0, 1);
+          G.Audio.uiClick();
+        }
+        if (inp.lmbPressed) {
+          this.gameoverClick(inp.rawMx, inp.rawMy);
+          return;
+        }
+        if (inp.confirmPressed) {
+          this.gameoverPick(this.gameoverFocus === 0 ? 'restart' : 'quit');
+          return;
+        }
+        if (inp.restartPressed) { this.gameoverPick('restart'); return; }
+        if (inp.backPressed) { this.gameoverPick('quit'); return; }
+        return;
       }
-      if (this.input.keyPressed['r']) this.start(this.stage);   // replay (the finale replays stage 5)
-      if (this.input.keyPressed['q'] && this.state === 'gameover') this.quitToMenu();
-      if (this.input.keyPressed['m']) G.Audio.toggleMute();
+
+      if (this.state === 'stageClear') {
+        const btns = this.stageClearButtons();
+        const inCutscene = this.isCutscenePhase();
+        if (inp.lmbPressed) {
+          for (const b of btns) {
+            if (inp.rawMx >= b.x && inp.rawMx <= b.x + b.w && inp.rawMy >= b.y && inp.rawMy <= b.y + b.h) {
+              if (b.key === 'replay') { G.Audio.uiClick(); this.start(this.stage); }
+              else if (b.key === 'menu') this.quitToMenu();
+              else this.advanceStageClear();
+              return;
+            }
+          }
+          // Intentionally ignore stray clicks/taps outside the corner SKIP / action buttons
+        }
+        if (inCutscene) {
+          // During cutscenes ONLY intentional skip keys (Enter / Gamepad Start) skip —
+          // combat fire buttons (Space, Gamepad A, X/LT) and R never abort or skip a scene!
+          if (inp.skipPressed) {
+            this.advanceStageClear();
+            return;
+          }
+        } else {
+          if (inp.confirmPressed) {
+            this.advanceStageClear();
+            return;
+          }
+          if (inp.restartPressed || (inp.device === 'gamepad' && inp.heavyInstantPressed)) {
+            G.Audio.uiClick();
+            this.start(this.stage);
+            return;
+          }
+        }
+      }
     }
 
     /* ================= DRAW ================= */
@@ -3183,35 +4032,141 @@
       ctx.restore();
     }
 
+    /* ---------- UI visual helpers (badges, icons, adaptive labels) ---------- */
+    drawBadge(ctx, text, cx, cy, fg, border = fg, bg = 'rgba(10,16,10,0.86)', fontSize = 13, padX = 12, h = 24) {
+      ctx.save();
+      ctx.font = `900 ${fontSize}px 'Trebuchet MS', sans-serif`;
+      const tw = ctx.measureText(text).width;
+      const w = tw + padX * 2;
+      const x = cx - w / 2, y = cy - h / 2;
+      ctx.fillStyle = bg;
+      roundRectPath(ctx, x, y, w, h, h / 2); ctx.fill();
+      ctx.strokeStyle = border; ctx.lineWidth = 2;
+      roundRectPath(ctx, x, y, w, h, h / 2); ctx.stroke();
+      G.outlinedText(ctx, text, cx, cy + 0.5, fontSize, fg, 'center', '#101810', 3);
+      ctx.restore();
+    }
+    drawSkipPill(ctx, subtitle) {
+      const btns = this.stageClearButtons();
+      if (!btns.length) return;
+      const b = btns[0];
+      const dev = this.input.device;
+      const hot = this.input.rawMx >= b.x && this.input.rawMx <= b.x + b.w &&
+        this.input.rawMy >= b.y && this.input.rawMy <= b.y + b.h;
+      const cue = dev === 'touch' ? 'TAP BUTTON'
+        : dev === 'gamepad' ? 'PRESS START' : 'CLICK OR ENTER';
+      ctx.save();
+      ctx.globalAlpha = hot ? 1 : 0.88;
+      ctx.fillStyle = hot ? 'rgba(26,44,22,0.94)' : 'rgba(10,16,10,0.82)';
+      roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+      ctx.strokeStyle = hot ? '#ffd23f' : 'rgba(207,232,194,0.62)';
+      ctx.lineWidth = hot ? 3 : 2;
+      roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.stroke();
+      G.outlinedText(ctx, subtitle || b.label, b.x + b.w / 2, b.y + 17, 14, hot ? '#ffd23f' : '#e6f2de');
+      G.outlinedText(ctx, cue, b.x + b.w / 2, b.y + 34, 10, '#9fd6a8');
+      ctx.restore();
+    }
+    drawLaneAids(ctx) {
+      const B = G.Board;
+      const p = this.pult;
+      const inp = this.input;
+      const ironArmed = !!(this.heavySelected && this.ammo > 0);
+      const now = performance.now();
+      const pulse = 0.5 + 0.5 * Math.sin(now / 170);
+
+      for (let r = 0; r < B.ROWS; r++) {
+        const s = B.scale(r);
+        const rx = pultRailX(r);
+        const ry = B.laneY[r];
+        const isCurrent = p.jumpT >= 1 ? r === p.row : r === p.jumpTo;
+        const isMouseHover = inp.device === 'mouse' && inp.pointerRowActive &&
+          inp.hoverRow === r && r !== p.row && !p.charging && !p.aimingHeavy;
+
+        // Subtle left-rail lane pad so touch/mouse users clearly see all 4 lanes are clickable
+        // (skip if the pad would sit behind the bottom-left IRON HUD card)
+        if (!isCurrent && !this.isHudPoint(rx, ry - 10 * s) && (inp.device === 'touch' || isMouseHover)) {
+          ctx.save();
+          ctx.globalAlpha = isMouseHover ? (0.45 + 0.22 * pulse) : 0.34;
+          ctx.fillStyle = isMouseHover ? 'rgba(185,255,46,0.20)' : 'rgba(12,20,10,0.48)';
+          ctx.strokeStyle = isMouseHover ? '#b9ff2e' : 'rgba(207,232,194,0.68)';
+          ctx.lineWidth = isMouseHover ? 2.5 : 1.6;
+          ctx.setLineDash(isMouseHover ? [6, 4] : []);
+          roundRectPath(ctx, rx - 34 * s, ry - 26 * s, 68 * s, 32 * s, 10 * s);
+          ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+          if (isMouseHover) {
+            ctx.globalAlpha = 0.88;
+            G.outlinedText(ctx, 'LANE', rx, ry - 10 * s, Math.max(10, Math.round(11 * s)), '#eaffb0');
+          } else {
+            ctx.globalAlpha = 0.6;
+            G.outlinedText(ctx, '▸', rx, ry - 10 * s, Math.max(11, Math.round(12 * s)), '#cfe8c2');
+          }
+          ctx.restore();
+        }
+
+        // Active lane marker & buffered hop-charge destination cue
+        if (isCurrent) {
+          ctx.save();
+          const col = ironArmed ? '#ff9c40' : '#b9ff2e';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.globalAlpha = p.jumpT < 1 ? (0.55 + 0.35 * pulse) : (ironArmed ? 0.55 + 0.25 * pulse : 0.32);
+          ctx.beginPath();
+          ctx.ellipse(rx, ry + 3 * s, 40 * s, 10.5 * s, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          if (p.jumpT < 1 && this._queuedCharge) {
+            ctx.globalAlpha = 0.92;
+            this.drawBadge(ctx, ironArmed ? 'HOP → IRON' : 'HOP → CHARGE', rx + 58 * s, ry - 28 * s,
+              ironArmed ? '#ffd8a8' : '#eaffb0', col, 'rgba(12,18,10,0.88)', 11, 8, 20);
+          }
+          ctx.restore();
+        }
+      }
+    }
+
     drawAimUI(ctx) {
       const B = G.Board;
       const p = this.pult;
-      if (p.charging && p.jumpT >= 1) {
-        const thetaDeg = this.aimThetaDeg();
-        const speed = this.powerSpeed(p.charge);
-        const sc = G.shotCalc(thetaDeg, speed);
-        const g = B.gravity;
-        const highArc = sc.H >= this.highArcH();
-        // while the STRONG window is open, the trajectory steps BACK — the
-        // pulsing melon must be the only bright thing in the charge zone
-        const inWin = this.strongWindow();
-        const col = inWin ? 'rgba(255,255,255,0.45)'
-                  : highArc ? '#b9ff2e' : '#ffffff';
-        // REAL flight: launch at h=2, land at h=0 — solved once, shared with
-        // the projectile (G.landTime). The preview IS the flight, to landing.
+      const inp = this.input;
+      const now = performance.now();
+      const ironArmed = !!(this.heavySelected && this.ammo > 0);
+      this.drawLaneAids(ctx);
+      if (p.jumpT < 1) return;
+
+      const thetaDeg = this.aimThetaDeg();
+      const g = B.gravity;
+      const LAND_MAX = B.COLS + 0.4;
+      const rowScale = B.scale(p.row);
+      const launchX = B.colX(p.row, B.pultU);
+      const launchY = B.laneY[p.row] - B.heightPx(p.row, 2.0);
+
+      // ---- A. IRON SHELL ARMED PREVIEW (shown both while idle and while aimingHeavy) ----
+      if (ironArmed) {
+        const sc = G.shotCalc(thetaDeg, 15);
         const tLand = G.landTime(sc.vh, g, 2.0);
         const landU = B.pultU + sc.vu * tLand;
-        const LAND_MAX = B.COLS + 0.4;         // past the board's right edge
         const offBoard = landU > LAND_MAX;
+        const held = p.aimingHeavy;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 120);
+
         ctx.save();
-        // ---- trajectory preview: the true parabola, launch → landing.
-        // Steep high-power shots crest above the frame and clip naturally.
-        ctx.strokeStyle = inWin ? 'rgba(255,255,255,0.4)'
-                        : highArc ? 'rgba(185,255,46,0.85)' : 'rgba(255,255,255,0.55)';
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([4, 9]);
+        // Subtle dark contrast glow + vivid molten-amber trajectory arc
+        ctx.strokeStyle = 'rgba(28,10,2,0.38)';
+        ctx.lineWidth = held ? 7 : 5.5;
         ctx.beginPath();
-        for (let t = 0; t <= tLand; t += 0.03) {
+        for (let t = 0; t <= tLand; t += 0.025) {
+          const u = B.pultU + sc.vu * t;
+          const h = 2 + sc.vh * t - 0.5 * g * t * t;
+          const sx = B.colX(p.row, u);
+          const sy = B.laneY[p.row] - B.heightPx(p.row, Math.max(0, h));
+          t === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = held ? 'rgba(255,172,72,0.98)' : 'rgba(255,160,64,0.86)';
+        ctx.lineWidth = held ? 3.5 : 3;
+        ctx.setLineDash(held ? [8, 6] : [6, 8]);
+        ctx.beginPath();
+        for (let t = 0; t <= tLand; t += 0.025) {
           const u = B.pultU + sc.vu * t;
           const h = 2 + sc.vh * t - 0.5 * g * t * t;
           const sx = B.colX(p.row, u);
@@ -3220,70 +4175,260 @@
         }
         ctx.stroke();
         ctx.setLineDash([]);
-        // ---- apex diamond, only while the crest is on-screen
+
+        // Blast-radius ground reticle (±0.9u iron splash radius)
+        const clampedU = clamp(landU, 0.2, LAND_MAX);
+        const lx = B.colX(p.row, clampedU);
+        const ly = B.laneY[p.row] + 4 * rowScale;
+        const splashRx = Math.max(24 * rowScale, Math.abs(B.colX(p.row, clampedU + 0.9) - lx));
+        ctx.fillStyle = `rgba(255,120,30,${held ? 0.22 : 0.12})`;
+        ctx.strokeStyle = '#ff9c40';
+        ctx.lineWidth = held ? 3 : 2;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, splashRx, splashRx * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        // Inner bullseye
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 16 * rowScale, 5.5 * rowScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe9a0';
+        ctx.beginPath(); ctx.arc(lx, ly, 3.2 * rowScale, 0, Math.PI * 2); ctx.fill();
+        if (offBoard) {
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(lx + 24 * rowScale, ly - 5 * rowScale);
+          ctx.lineTo(lx + 31 * rowScale, ly);
+          ctx.lineTo(lx + 24 * rowScale, ly + 5 * rowScale);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Clear pill badge at crest / above landing so player unmistakably knows Iron is selected
         const apexX = B.colX(p.row, B.pultU + sc.vu * sc.tApex);
-        const apexY = B.laneY[p.row] - B.heightPx(p.row, sc.H) - 14 * B.scale(p.row);
-        if (apexY > 30) {
+        const apexY = B.laneY[p.row] - B.heightPx(p.row, sc.H) - 18 * rowScale;
+        const bx = clamp(held ? lx : apexX, 175, 1105);
+        const by = clamp(held ? ly - 38 * rowScale : Math.max(46, Math.min(apexY, B.laneY[p.row] - 78)), 46, 560);
+        const label = held
+          ? `IRON SHELL · ${Math.round(thetaDeg)}° · RELEASE TO FIRE`
+          : `IRON ARMED · ${Math.round(thetaDeg)}° · 1-HIT BLAST`;
+        this.drawBadge(ctx, label, bx, by, '#ffe4b8', '#ff9c40',
+          `rgba(38,16,6,${0.86 + 0.1 * pulse})`, held ? 14 : 13, 12, 26);
+        return;
+      }
+
+      // ---- B. NORMAL MELON — ACTIVELY CHARGING ----
+      if (p.charging) {
+        const speed = this.powerSpeed(p.charge);
+        const sc = G.shotCalc(thetaDeg, speed);
+        const highArc = sc.H >= this.highArcH();
+        const inWin = this.strongWindow();
+        const atMax = p.charge >= 1;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 120);
+        const col = inWin ? '#eaffb0' : highArc ? '#b9ff2e' : '#ffffff';
+
+        // REAL flight: launch at h=2, land at h=0 — solved once, shared with Projectile.
+        const tLand = G.landTime(sc.vh, g, 2.0);
+        const landU = B.pultU + sc.vu * tLand;
+        const offBoard = landU > LAND_MAX;
+
+        // Check if any gravestone in this lane blocks this trajectory (h < STONE_BLOCK_H)
+        let blockObs = null, blockT = tLand;
+        for (const ob of this.obstacles) {
+          if (ob.row !== p.row || sc.vu <= 0.01) continue;
+          const tAt = (ob.u - B.pultU) / sc.vu;
+          if (tAt > 0 && tAt < blockT) {
+            const hAt = 2 + sc.vh * tAt - 0.5 * g * tAt * tAt;
+            if (hAt < STONE_BLOCK_H) { blockT = tAt; blockObs = ob; }
+          }
+        }
+
+        ctx.save();
+        // ---- trajectory preview: true parabola, launch → impact/landing ----
+        if (highArc) {
+          // Soft outer glow under high-arc / strong trajectories so they pop against grass & trees
+          ctx.strokeStyle = inWin ? `rgba(234,255,176,${0.25 + 0.16 * pulse})` : 'rgba(185,255,46,0.26)';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          for (let t = 0; t <= blockT; t += 0.03) {
+            const u = B.pultU + sc.vu * t;
+            const h = 2 + sc.vh * t - 0.5 * g * t * t;
+            const sx = B.colX(p.row, u);
+            const sy = B.laneY[p.row] - B.heightPx(p.row, Math.max(0, h));
+            t === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = inWin ? 'rgba(234,255,176,0.92)'
+                        : highArc ? 'rgba(185,255,46,0.92)' : 'rgba(255,255,255,0.68)';
+        ctx.lineWidth = highArc ? 3 : 2.5;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        for (let t = 0; t <= blockT; t += 0.03) {
+          const u = B.pultU + sc.vu * t;
+          const h = 2 + sc.vh * t - 0.5 * g * t * t;
+          const sx = B.colX(p.row, u);
+          const sy = B.laneY[p.row] - B.heightPx(p.row, Math.max(0, h));
+          t === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Gravestone block warning — teaches players to arc higher to clear stones
+        if (blockObs) {
+          const ox = B.colX(p.row, blockObs.u);
+          const oy = B.laneY[p.row] - B.heightPx(p.row, STONE_BLOCK_H * 0.55);
+          ctx.strokeStyle = '#ff5555'; ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(ox - 10, oy - 10); ctx.lineTo(ox + 10, oy + 10);
+          ctx.moveTo(ox + 10, oy - 10); ctx.lineTo(ox - 10, oy + 10);
+          ctx.stroke();
+          this.drawBadge(ctx, 'BLOCKED · AIM HIGHER', ox, oy - 26, '#ffb4b4', '#ff5555', 'rgba(34,8,8,0.9)', 11, 8, 21);
+        }
+
+        // ---- apex diamond, only while crest is on-screen ----
+        const apexX = B.colX(p.row, B.pultU + sc.vu * sc.tApex);
+        const apexY = B.laneY[p.row] - B.heightPx(p.row, sc.H) - 14 * rowScale;
+        if (apexY > 28) {
           ctx.save();
-          ctx.globalAlpha = 0.5;
+          ctx.globalAlpha = highArc ? 0.9 : 0.55;
+          ctx.fillStyle = highArc ? col : 'transparent';
           ctx.strokeStyle = col;
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.moveTo(apexX, apexY - 7); ctx.lineTo(apexX + 7, apexY);
           ctx.lineTo(apexX, apexY + 7); ctx.lineTo(apexX - 7, apexY);
-          ctx.closePath(); ctx.stroke();
+          ctx.closePath();
+          if (highArc) ctx.fill();
+          ctx.stroke();
           ctx.restore();
         }
-        // ---- LANDING SPOT ring — where THIS shot actually touches down.
-        // h(t) = 2 + vh·t − ½g·t² solved for h=0: exact for every
-        // angle/power combination, same physics as Projectile.update.
+
+        // ---- LANDING SPOT ring (dimmed if blocked by gravestone) ----
         {
           const lx = B.colX(p.row, clamp(landU, 0.2, LAND_MAX));
-          const ls = B.scale(p.row);
-          const ly = B.laneY[p.row] + 4 * ls;  // on the lane ground line
+          const ly = B.laneY[p.row] + 4 * rowScale;
           ctx.save();
           ctx.strokeStyle = col;
           ctx.fillStyle = col;
-          ctx.lineWidth = 2.5;
-          ctx.globalAlpha = 0.4 + 0.25 * (0.5 + 0.5 * Math.sin(performance.now() / 150));
-          // squashed ellipse reads as a mark painted on the ground
+          ctx.lineWidth = inWin ? 3 : 2.5;
+          ctx.globalAlpha = (blockObs ? 0.28 : 1) * (0.48 + 0.32 * pulse);
           ctx.beginPath();
-          ctx.ellipse(lx, ly, 17 * ls, 6 * ls, 0, 0, Math.PI * 2);
+          ctx.ellipse(lx, ly, 18 * rowScale, 6.5 * rowScale, 0, 0, Math.PI * 2);
           ctx.stroke();
-          // center dot + side ticks
-          ctx.globalAlpha = 0.85;
+          // Double outer ring during STRONG THROW window
+          if (inWin && !blockObs) {
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(lx, ly, (25 + pulse * 4) * rowScale, (9 + pulse * 1.5) * rowScale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = blockObs ? 0.35 : 0.9;
           ctx.beginPath();
-          ctx.arc(lx, ly, 2.6 * ls, 0, Math.PI * 2);
+          ctx.arc(lx, ly, 2.8 * rowScale, 0, Math.PI * 2);
           ctx.fill();
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(lx - 25 * ls, ly); ctx.lineTo(lx - 19 * ls, ly);
-          ctx.moveTo(lx + 19 * ls, ly); ctx.lineTo(lx + 25 * ls, ly);
+          ctx.moveTo(lx - 26 * rowScale, ly); ctx.lineTo(lx - 20 * rowScale, ly);
+          ctx.moveTo(lx + 20 * rowScale, ly); ctx.lineTo(lx + 26 * rowScale, ly);
           ctx.stroke();
-          // landing beyond the board — chevron says "even farther"
           if (offBoard) {
-            ctx.globalAlpha = 0.7;
+            ctx.globalAlpha = 0.78;
             ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.moveTo(lx + 28 * ls, ly - 5 * ls); ctx.lineTo(lx + 34 * ls, ly);
-            ctx.lineTo(lx + 28 * ls, ly + 5 * ls);
+            ctx.moveTo(lx + 28 * rowScale, ly - 5 * rowScale); ctx.lineTo(lx + 34 * rowScale, ly);
+            ctx.lineTo(lx + 28 * rowScale, ly + 5 * rowScale);
             ctx.stroke();
           }
           ctx.restore();
         }
         ctx.restore();
+
+        // ---- Unmistakable high-contrast shot-tier pill riding at the crest ----
         if (highArc) {
-          // smooth pulse, no strobe — label rides the arc's visible crest
-          const labelX = clamp(apexX, 130, 1150);
-          const labelY = Math.max(44, Math.min(apexY, B.laneY[p.row] - 70));
-          ctx.save();
-          ctx.globalAlpha = 0.55 + 0.45 * Math.sin(performance.now() / 130);
-          G.outlinedText(ctx, 'HIGH ARC x2', labelX, labelY, 16, '#b9ff2e');
-          ctx.restore();
+          const labelX = clamp(apexX, 155, 1125);
+          const labelY = Math.max(46, Math.min(apexY - 14, B.laneY[p.row] - 78));
+          if (inWin) {
+            this.drawBadge(ctx, '★ STRONG HIGH ARC · ×2 + STUN', labelX, labelY,
+              '#f4ffd0', '#b9ff2e', `rgba(18,34,12,${0.88 + 0.1 * pulse})`, 14, 12, 26);
+          } else if (atMax) {
+            this.drawBadge(ctx, '★ HIGH ARC ×2 · MAX', labelX, labelY,
+              '#ffffff', '#ffd23f', 'rgba(26,20,10,0.88)', 14, 12, 26);
+          } else {
+            this.drawBadge(ctx, '★ HIGH ARC ×2', labelX, labelY,
+              '#b9ff2e', '#b9ff2e', 'rgba(12,24,10,0.86)', 14, 12, 26);
+          }
         }
-      } else if (p.jumpT >= 1) {
-        // no idle reticle — the mouse X reads through the charge UI alone
+        return;
       }
+
+      // ---- C. IDLE LAUNCH ANGLE SIGHT (always readable for Touch, Gamepad & Mouse!) ----
+      const over45 = thetaDeg > G.STRONG_ANGLE;
+      const rad = thetaDeg * Math.PI / 180;
+      const sightR = 54 * rowScale;
+      const ax0 = launchX + 18 * rowScale;
+      const ay0 = launchY + 4 * rowScale;
+      const col = over45 ? '#b9ff2e' : '#ffe9a0';
+
+      ctx.save();
+      // Faint 10°..80° protractor arc + 45° High-Angle gate tick
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ax0, ay0, sightR, -G.ANGLE_MAX * Math.PI / 180, -G.ANGLE_MIN * Math.PI / 180);
+      ctx.stroke();
+
+      // 45° threshold marker on the protractor
+      const r45 = G.STRONG_ANGLE * Math.PI / 180;
+      ctx.strokeStyle = over45 ? 'rgba(185,255,46,0.75)' : 'rgba(185,255,46,0.38)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ax0 + Math.cos(r45) * (sightR - 5), ay0 - Math.sin(r45) * (sightR - 5));
+      ctx.lineTo(ax0 + Math.cos(r45) * (sightR + 6), ay0 - Math.sin(r45) * (sightR + 6));
+      ctx.stroke();
+
+      // Active launch direction vector + arrowhead
+      const vx = ax0 + Math.cos(rad) * (sightR + 12);
+      const vy = ay0 - Math.sin(rad) * (sightR + 12);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax0 + Math.cos(rad) * 14, ay0 - Math.sin(rad) * 14);
+      ctx.lineTo(vx, vy);
+      ctx.stroke();
+      // Arrowhead tip
+      const headLen = 8;
+      ctx.beginPath();
+      ctx.moveTo(vx, vy);
+      ctx.lineTo(vx - Math.cos(rad - 0.5) * headLen, vy + Math.sin(rad - 0.5) * headLen);
+      ctx.moveTo(vx, vy);
+      ctx.lineTo(vx - Math.cos(rad + 0.5) * headLen, vy + Math.sin(rad + 0.5) * headLen);
+      ctx.stroke();
+
+      // Subtle dotted ballistic stub (extra helpful on Gamepad / Touch before pressing charge)
+      const stubSpeed = inp.device === 'gamepad' || inp.aimByStick ? 11.5 : 9.5;
+      const scStub = G.shotCalc(thetaDeg, stubSpeed);
+      const stubT = inp.device === 'gamepad' || inp.aimByStick ? 0.36 : 0.22;
+      ctx.strokeStyle = over45 ? 'rgba(185,255,46,0.42)' : 'rgba(255,233,160,0.32)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 7]);
+      ctx.beginPath();
+      for (let t = 0; t <= stubT; t += 0.03) {
+        const u = B.pultU + scStub.vu * t;
+        const h = 2 + scStub.vh * t - 0.5 * g * t * t;
+        const sx = B.colX(p.row, u);
+        const sy = B.laneY[p.row] - B.heightPx(p.row, Math.max(0, h));
+        t === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Compact live angle badge right off the sight tip
+      const tagX = clamp(vx + 46, 120, 1140);
+      const tagY = clamp(vy - 6, 44, 580);
+      this.drawBadge(ctx, over45 ? `${Math.round(thetaDeg)}° ▲ HIGH` : `${Math.round(thetaDeg)}° FLAT`,
+        tagX, tagY, col, over45 ? '#b9ff2e' : 'rgba(255,233,160,0.65)', 'rgba(10,16,10,0.78)', 11, 8, 20);
     }
 
     drawHUD(ctx) {
@@ -3292,6 +4437,9 @@
       // just noise — a critic flagged it as "the gameplay layer is not dimmed".
       if (this.state !== 'play') return;
       const p = this.pult;
+      const inp = this.input;
+      const now = performance.now();
+      const dev = inp.device;
       this.drawBossBars(ctx);
       this.drawStageMeter(ctx);
       // score
@@ -3303,10 +4451,56 @@
       ctx.restore();
       G.outlinedText(ctx, 'SCORE', 140, 74, 14, '#cfe8c2');
       G.outlinedText(ctx, `HI ${this.highScore}`, 140, 96, 15, '#ffd23f');
+      // active input device badge (tells player at a glance which control mode is active)
+      const modeLbl = dev === 'touch' ? 'TOUCH MODE' : dev === 'gamepad' ? 'GAMEPAD' : 'MOUSE · KB';
+      const modeCol = dev === 'gamepad' ? '#86d8ff' : dev === 'touch' ? '#b9ff2e' : '#cfe8c2';
+      this.drawBadge(ctx, modeLbl, 140, 122, modeCol, 'rgba(207,232,194,0.4)', 'rgba(10,16,10,0.68)', 10, 9, 19);
+
       // stage / wave / difficulty
       G.outlinedText(ctx, `STAGE ${this.stage}`, 1130, 40, 22, '#ffffff', 'center');
       G.outlinedText(ctx, `WAVE ${this.wave}/${this.wavesForStage(this.stage)}`, 1130, 64, 16, '#cfe8c2', 'center');
       G.outlinedText(ctx, this.diff.label, 1130, 88, 15, this.diff.color, 'center');
+
+      // Top-right on-screen utility buttons: Mute & Pause (accessible on Touch/Mouse)
+      for (const b of this.hudButtons()) {
+        if (b.key !== 'mute' && b.key !== 'pause') continue;
+        const hot = dev === 'mouse' && inp.rawMx >= b.x && inp.rawMx <= b.x + b.w &&
+          inp.rawMy >= b.y && inp.rawMy <= b.y + b.h;
+        const isMuted = b.key === 'mute' && G.Audio.muted;
+        ctx.save();
+        ctx.fillStyle = isMuted ? 'rgba(62,16,16,0.85)' : hot ? 'rgba(28,44,24,0.92)' : 'rgba(10,16,10,0.72)';
+        roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+        ctx.strokeStyle = isMuted ? '#ff6b6b' : hot ? '#b9ff2e' : 'rgba(207,232,194,0.5)';
+        ctx.lineWidth = hot || isMuted ? 2.5 : 1.8;
+        roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.stroke();
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        if (b.key === 'pause') {
+          ctx.fillStyle = hot ? '#b9ff2e' : '#ffffff';
+          roundRectPath(ctx, cx - 8, cy - 9, 5.5, 18, 2); ctx.fill();
+          roundRectPath(ctx, cx + 2.5, cy - 9, 5.5, 18, 2); ctx.fill();
+        } else {
+          // crisp vector speaker icon
+          ctx.fillStyle = isMuted ? '#ff8080' : (hot ? '#b9ff2e' : '#ffffff');
+          ctx.beginPath();
+          ctx.moveTo(cx - 10, cy - 4); ctx.lineTo(cx - 4, cy - 4);
+          ctx.lineTo(cx + 3, cy - 10); ctx.lineTo(cx + 3, cy + 10);
+          ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx - 10, cy + 4);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = isMuted ? '#ff6b6b' : (hot ? '#b9ff2e' : '#cfe8c2');
+          ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+          if (isMuted) {
+            ctx.beginPath();
+            ctx.moveTo(cx + 6, cy - 5); ctx.lineTo(cx + 13, cy + 5);
+            ctx.moveTo(cx + 13, cy - 5); ctx.lineTo(cx + 6, cy + 5);
+            ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(cx + 4, cy, 6, -0.7, 0.7); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx + 4, cy, 10.5, -0.7, 0.7); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
       // combo
       if (this.combo >= 2) {
         const mult = this.multiplier();
@@ -3315,93 +4509,179 @@
         ctx.fillStyle = `rgba(255,210,63,${a})`;
         ctx.fillRect(640 - 60 * a, 58, 120 * a, 4);
       }
-      // ammo icons (bottom-left): 8 per row, up to 15 shells forged
-      for (let i = 0; i < IRON_MAX; i++) {
-        const col = i % 8, row = Math.floor(i / 8);
-        const x = 46 + col * 36, y = 650 + row * 34;
+
+      // ---- INTERACTIVE IRON MUNITION PANEL (bottom-left) ----
+      {
+        const ironBtn = this.hudButtons().find(b => b.key === 'iron');
+        const ironArmed = !!(this.heavySelected && this.ammo > 0);
+        const ironHot = dev === 'mouse' && inp.rawMx >= ironBtn.x && inp.rawMx <= ironBtn.x + ironBtn.w &&
+          inp.rawMy >= ironBtn.y && inp.rawMy <= ironBtn.y + ironBtn.h;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 150);
+        const flashK = clamp(this._ironFlashT, 0, 1);
+
         ctx.save();
-        ctx.globalAlpha = i < this.ammo ? 1 : 0.18;
-        ctx.translate(x, y);
-        G.Sprites.drawMelon(ctx, 13, 0, true, 0);
+        ctx.fillStyle = ironArmed
+          ? `rgba(54,24,6,${0.86 + 0.08 * pulse})`
+          : this.ammo > 0
+            ? (ironHot ? 'rgba(24,34,20,0.88)' : 'rgba(10,16,10,0.72)')
+            : 'rgba(10,12,10,0.52)';
+        roundRectPath(ctx, ironBtn.x, ironBtn.y, ironBtn.w, ironBtn.h, 12); ctx.fill();
+        ctx.strokeStyle = ironArmed ? '#ff9c40'
+          : flashK > 0 ? '#ffd23f'
+          : this.ammo > 0 ? (ironHot ? '#ffd23f' : 'rgba(207,232,194,0.45)')
+          : 'rgba(150,160,150,0.22)';
+        ctx.lineWidth = ironArmed ? (3 + pulse * 1.4) : (flashK > 0 || ironHot ? 2.5 : 1.8);
+        roundRectPath(ctx, ironBtn.x, ironBtn.y, ironBtn.w, ironBtn.h, 12); ctx.stroke();
+
+        // Header line + clear ARMED / action cue pill
+        G.outlinedText(ctx, ironArmed ? '★ IRON ARMED' : 'IRON', 32, 622, 15,
+          ironArmed ? '#ff9c40' : this.ammo > 0 ? '#cfe8c2' : '#8a9384', 'left');
+        const actionCue = this.ammo <= 0
+          ? 'GLORY KILLS FORGE +1'
+          : ironArmed
+            ? (dev === 'touch' ? 'TAP TO DISARM' : dev === 'gamepad' ? 'Y DISARM · RT FIRE' : 'CLICK / E DISARM')
+            : (dev === 'touch' ? 'TAP TO ARM' : dev === 'gamepad' ? 'LT/X FIRE · Y ARM' : 'CLICK / RMB / E');
+        const cueCol = this.ammo <= 0 ? '#8a9384' : ironArmed ? '#ffe4b8' : '#ffd23f';
+        G.outlinedText(ctx, actionCue, ironBtn.x + ironBtn.w - 12, 622, 11, cueCol, 'right');
+
+        // ammo icons: 8 per row, up to 15 shells forged (cleanly inset inside panel)
+        for (let i = 0; i < IRON_MAX; i++) {
+          const col = i % 8, row = Math.floor(i / 8);
+          const x = 40 + col * 33, y = 652 + row * 34;
+          ctx.save();
+          ctx.globalAlpha = i < this.ammo ? 1 : 0.16;
+          ctx.translate(x, y);
+          G.Sprites.drawMelon(ctx, 12, (ironArmed && i === this.ammo - 1) ? 0.55 + 0.35 * pulse : 0, true, 0);
+          ctx.restore();
+        }
+        G.outlinedText(ctx, `×${this.ammo}`, ironBtn.x + ironBtn.w - 14, 686, 21,
+          ironArmed ? '#ff9c40' : '#ffe9a0', 'right');
         ctx.restore();
       }
-      G.outlinedText(ctx, 'IRON', 46, 618, 15, '#cfe8c2', 'left');
-      G.outlinedText(ctx, `×${this.ammo}`, 46 + 7 * 36 + 26, 684, 22, '#ffe9a0', 'left');
-      // power bar while charging: ramp up, DWELL at max (0.5s), reset to 0
+
+      // ---- CANCEL SHOT PILL (shown while charging / aiming iron / queued hop-charge) ----
+      const cancelBtn = this.hudButtons().find(b => b.key === 'cancel');
+      if (cancelBtn) {
+        const chot = dev === 'mouse' && inp.rawMx >= cancelBtn.x && inp.rawMx <= cancelBtn.x + cancelBtn.w &&
+          inp.rawMy >= cancelBtn.y && inp.rawMy <= cancelBtn.y + cancelBtn.h;
+        ctx.save();
+        ctx.fillStyle = chot ? 'rgba(72,20,20,0.92)' : 'rgba(34,12,12,0.82)';
+        roundRectPath(ctx, cancelBtn.x, cancelBtn.y, cancelBtn.w, cancelBtn.h, 21); ctx.fill();
+        ctx.strokeStyle = chot ? '#ff8080' : 'rgba(255,128,128,0.75)';
+        ctx.lineWidth = chot ? 2.8 : 2;
+        roundRectPath(ctx, cancelBtn.x, cancelBtn.y, cancelBtn.w, cancelBtn.h, 21); ctx.stroke();
+        const cancelHint = dev === 'gamepad' ? '✕ CANCEL (B)' : dev === 'touch' ? '✕ CANCEL' : '✕ CANCEL (C)';
+        G.outlinedText(ctx, cancelHint, cancelBtn.x + cancelBtn.w / 2, cancelBtn.y + cancelBtn.h / 2 + 1, 13, '#ffb4b4');
+        ctx.restore();
+      }
+
+      // ---- ARMED IRON AIMING CARD (replaces power bar when holding Iron Shell) ----
+      if (p.aimingHeavy && this.ammo > 0) {
+        const B = G.Board;
+        const bx = clamp(pultRailX(p.row) + 72 * B.scale(p.row), 120, 1080);
+        const by = clamp(B.laneY[p.row] - 110 * B.scale(p.row), 70, 520);
+        this.drawBadge(ctx, `IRON READY · ${Math.round(this.aimThetaDeg())}°`, bx + 54, by,
+          '#ffe4b8', '#ff9c40', 'rgba(42,18,6,0.92)', 13, 12, 28);
+      }
+
+      // ---- POWER BAR WHILE CHARGING (vertically clamped + honest STRONG band!) ----
       if (p.charging) {
         const B = G.Board;
-        const bx = pultRailX(p.row) + 64 * B.scale(p.row);
-        const by = B.laneY[p.row] - 170 * B.scale(p.row);
-        const bw = 20, bh = 150 * B.scale(p.row);
-        ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        roundRectPath(ctx, bx - 3, by - 3, bw + 6, bh + 6, 6); ctx.fill();
+        const sc = B.scale(p.row);
+        const bw = 24, bh = 152 * sc;
+        const bx = pultRailX(p.row) + 64 * sc;
+        const by = clamp(B.laneY[p.row] - 170 * sc, 56, 488);
+        const thetaDeg = this.aimThetaDeg();
+        const inWin = this.strongWindow();
+        const over45 = thetaDeg > G.STRONG_ANGLE;
         const atMax = p.charge >= 1;
+        const fNeeded = this.highArcChargeFor(thetaDeg);
+        const isHighArc = fNeeded != null && p.charge >= fNeeded;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.68)';
+        roundRectPath(ctx, bx - 4, by - 4, bw + 8, bh + 8, 7); ctx.fill();
+        ctx.strokeStyle = inWin ? '#b9ff2e' : atMax ? '#ffd23f' : 'rgba(255,255,255,0.3)';
+        ctx.lineWidth = inWin || atMax ? 2.5 : 1.5;
+        roundRectPath(ctx, bx - 4, by - 4, bw + 8, bh + 8, 7); ctx.stroke();
+
         const fh = bh * p.charge;
         const grad = ctx.createLinearGradient(0, by + bh, 0, by);
         grad.addColorStop(0, '#7ddc5f'); grad.addColorStop(0.6, '#ffd23f'); grad.addColorStop(1, '#ff5030');
         ctx.fillStyle = grad;
         roundRectPath(ctx, bx, by + bh - fh, bw, fh, 4); ctx.fill();
-        // MAX line — the top of the ramp. While dwelling, the whole bar
-        // pulses white so the 0.5s grace window reads as a beat, not a bug.
-        ctx.globalAlpha = 0.55;
+
+        // MAX line at top of gauge
+        ctx.globalAlpha = 0.72;
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(bx - 4, by + 1, bw + 8, 2);
-        G.outlinedText(ctx, 'MAX', bx + bw + 12, by + 3, 9, '#ffffff', 'left');
+        ctx.fillRect(bx - 5, by + 1, bw + 10, 2);
+        G.outlinedText(ctx, 'MAX', bx + bw + 12, by + 3, 10, '#ffffff', 'left');
         ctx.globalAlpha = 1;
+
+        // HIGH ARC threshold & true STRONG zone (between HIGH ARC line and MAX when angle > 45°)
+        if (fNeeded != null) {
+          const myy = by + bh - bh * fNeeded;
+          const bandH = Math.max(4, myy - by);
+          if (over45) {
+            ctx.fillStyle = inWin ? 'rgba(185,255,46,0.28)' : 'rgba(185,255,46,0.12)';
+            ctx.fillRect(bx, by + 2, bw, Math.max(2, bandH - 2));
+            ctx.strokeStyle = inWin ? '#eaffb0' : 'rgba(185,255,46,0.85)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(bx - 1.5, by + 1, bw + 3, Math.max(2, bandH - 1));
+            ctx.setLineDash([]);
+            if (bandH >= 20) {
+              G.outlinedText(ctx, 'STRONG', bx - 8, by + bandH / 2, 9, inWin ? '#f4ffd0' : '#b9ff2e', 'right');
+            }
+          }
+          // Bright HIGH ARC threshold tick + high-contrast pill
+          ctx.strokeStyle = '#b9ff2e'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(bx - 8, myy); ctx.lineTo(bx + bw + 8, myy); ctx.stroke();
+          this.drawBadge(ctx, 'HIGH ARC ×2', bx + bw + 54, myy, isHighArc ? '#f4ffd0' : '#b9ff2e',
+            isHighArc ? '#b9ff2e' : 'rgba(185,255,46,0.65)', 'rgba(10,20,10,0.86)', 10, 7, 18);
+        }
+
+        // Top live state banner above the power bar
         if (atMax) {
-          ctx.globalAlpha = 0.45 + 0.4 * Math.sin(performance.now() / 60);
+          ctx.globalAlpha = 0.45 + 0.4 * Math.sin(now / 60);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(bx, by + bh - fh, bw, fh);
           ctx.globalAlpha = 1;
-          G.outlinedText(ctx, 'MAX!', bx + bw / 2, by - 14, 14, '#ffffff');
+          this.drawBadge(ctx, over45 ? 'MAX! (NO STUN)' : 'MAX POWER!', bx + bw / 2, by - 16,
+            '#ffffff', '#ffd23f', 'rgba(32,20,8,0.9)', 11, 8, 20);
+        } else if (inWin) {
+          this.drawBadge(ctx, '★ STRONG! RELEASE', bx + bw / 2, by - 16,
+            '#f4ffd0', '#b9ff2e', 'rgba(18,36,12,0.92)', 11, 8, 20);
+        } else if (isHighArc) {
+          this.drawBadge(ctx, 'HIGH ARC ×2', bx + bw / 2, by - 16,
+            '#b9ff2e', '#b9ff2e', 'rgba(12,24,10,0.88)', 11, 8, 20);
         } else if (p.chargeTopGlow > 0) {
           ctx.globalAlpha = p.chargeTopGlow;
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(bx, by + bh - fh, bw, 2);
           ctx.globalAlpha = 1;
         }
-        // current launch ANGLE readout — set by aim, not power. Green once the
-        // 45° gate is passed, bright while the STRONG window is fully open.
-        const inWin = this.strongWindow();
-        const over45 = this.aimThetaDeg() > G.STRONG_ANGLE;
-        G.outlinedText(ctx, `${Math.round(this.aimThetaDeg())}°`, bx + bw / 2, by + bh + 16, 15,
-          inWin ? '#eaffb0' : over45 ? '#b9ff2e' : '#ffe9a0');
-        // HIGH ARC marker — the minimal charge whose speed crests highArcH()
-        // at the CURRENT aim angle; hidden when even a full bar can't get there.
-        const fNeeded = this.highArcChargeFor(this.aimThetaDeg());
-        if (fNeeded != null) {
-          const myy = by + bh - bh * fNeeded;
-          // THE WINDOW, MADE VISIBLE: a DARK window with a bright border —
-          // reads against every hue the fill gradient can be
-          ctx.fillStyle = 'rgba(12,20,12,0.45)';
-          ctx.fillRect(bx, myy, bw, (by + bh) - myy);
-          ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2;
-          ctx.setLineDash([4, 3]);
-          ctx.strokeRect(bx - 1.5, myy - 1.5, bw + 3, (by + bh) - myy + 3);
-          ctx.setLineDash([]);
-          G.outlinedText(ctx, 'STRONG', bx - 6, myy + ((by + bh) - myy) / 2, 8, '#b9ff2e', 'right');
-          // the part of the FILL that is inside the band turns lime: the
-          // gauge itself announces the strong zone
-          if (fh > (by + bh) - myy) {
-            ctx.fillStyle = 'rgba(185,255,46,0.6)';
-            ctx.fillRect(bx, myy, bw, Math.min(fh, bh) - ((by + bh) - myy));
-          }
-          // while the STRONG window is open the marker steps BACK — the glowing
-          // melon must be the brightest thing in the charge zone
-          ctx.globalAlpha = this.strongWindow() ? 0.35 : 1;
-          ctx.strokeStyle = '#b9ff2e'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.moveTo(bx - 8, myy); ctx.lineTo(bx + bw + 8, myy); ctx.stroke();
-          G.outlinedText(ctx, 'HIGH ARC', bx + bw + 12, myy, 12, '#b9ff2e', 'left');
-          ctx.globalAlpha = 1;
-        }
+
+        // Current angle + tier pill right under the bar
+        const angLbl = inWin ? `${Math.round(thetaDeg)}° ★` : over45 ? `${Math.round(thetaDeg)}° ▲` : `${Math.round(thetaDeg)}°`;
+        this.drawBadge(ctx, angLbl, bx + bw / 2, by + bh + 16,
+          inWin ? '#f4ffd0' : over45 ? '#b9ff2e' : '#ffe9a0',
+          inWin ? '#b9ff2e' : 'rgba(255,255,255,0.35)', 'rgba(10,16,10,0.82)', 12, 8, 20);
         ctx.restore();
       }
-      // tip line (first stage)
-      if (this.stage === 1 && this.wave === 1) {
+
+      // Adaptive tip line (Stage 1 Wave 1 — appears cleanly after the Wave 1 banner clears)
+      if (this.stage === 1 && this.wave === 1 && this.bannerT >= 2.2) {
+        const fadeIn = clamp((this.bannerT - 2.2) / 0.4, 0, 1);
+        const fadeOut = clamp((14 - this.bannerT) * 0.4, 0, 1);
         ctx.save();
-        ctx.globalAlpha = clamp(12 - this.bannerT * 0.5, 0, 1) * 0.85;
-        G.outlinedText(ctx, 'Hold LMB — power ramps, dwells at MAX, then restarts · HIGH ARC = x2', 640, 142, 18, '#ffffff');
+        ctx.globalAlpha = fadeIn * fadeOut * 0.92;
+        const tipText = dev === 'touch'
+          ? 'Tap a lane to hop · Hold & slide X to aim 10°–80° & charge · Release to lob · HIGH ARC = ×2'
+          : dev === 'gamepad'
+            ? 'D-Pad / Stick Y hop lane · Stick X aim · Hold A / RT to charge & release to lob · HIGH ARC = ×2'
+            : 'Click lane / Wheel / W-S to hop · Hold LMB to charge, release to lob · HIGH ARC = ×2';
+        this.drawBadge(ctx, tipText, 640, 140, '#ffffff', 'rgba(185,255,46,0.55)', 'rgba(10,18,10,0.82)', 15, 16, 30);
         ctx.restore();
       }
     }
@@ -3418,7 +4698,8 @@
       // BOTTOM-CENTRE, not top: he is a tall figure in the near lanes and a
       // top panel would sit exactly where his cap is.
       const W = 600, X = 344, Y = 612, H = 98;
-      const accent = phase === 'BARE' ? '#ff5555' : phase === 'TOUPEE' ? '#ffe9a0' : '#ff8080';
+      const dancing = z.isBossDancing();
+      const accent = dancing ? '#ffe156' : phase === 'BARE' ? '#ff5555' : phase === 'TOUPEE' ? '#ffe9a0' : '#ff8080';
 
       let bigN, bigLeft, bigLbl, bigCol;
       if (phase === 'CAP') { bigN = bd.magaHits; bigLeft = bigN - z.magaHits; bigLbl = 'CAP'; bigCol = '#ff8080'; }
@@ -3429,15 +4710,16 @@
       const onlyHigh = phase === 'TOUPEE';
 
       ctx.save();
-      ctx.fillStyle = 'rgba(10,8,6,0.76)';
+      ctx.fillStyle = dancing ? 'rgba(34,26,8,0.84)' : 'rgba(10,8,6,0.76)';
       roundRectPath(ctx, X, Y, W, H, 12); ctx.fill();
-      ctx.strokeStyle = accent; ctx.lineWidth = 3;
+      ctx.strokeStyle = accent; ctx.lineWidth = dancing ? 4 : 3;
       roundRectPath(ctx, X, Y, W, H, 12); ctx.stroke();
       G.outlinedText(ctx, bd.name, X + 18, Y + 22, 22, '#ffd23f', 'left');
-      G.outlinedText(ctx, phase === 'CAP' ? 'PHASE 1 · KNOCK THE CAP OFF'
+      G.outlinedText(ctx, dancing ? '✦ DANCE AURA · INVINCIBLE ✦'
+        : phase === 'CAP' ? 'PHASE 1 · KNOCK THE CAP OFF'
         : phase === 'TOUPEE' ? 'PHASE 2 · RIP THE RUG — HIGH ARCS ONLY'
           : 'PHASE 3 · HE IS EXPOSED', X + W - 18, Y + 22, 14,
-        phase === 'TOUPEE' ? '#b9ff2e' : '#cfe8c2', 'right');
+        dancing ? '#ffe866' : phase === 'TOUPEE' ? '#b9ff2e' : '#cfe8c2', 'right');
 
       // ---- hits track (hidden while flat hits do nothing, i.e. the rug phase)
       let cy = Y + 38;
@@ -3576,22 +4858,25 @@
       ctx.restore();
     }
     drawMenu(ctx) {
+      const inp = this.input;
+      const dev = this.menuPreviewDevice || inp.device;
       ctx.save();
-      ctx.fillStyle = 'rgba(10,18,10,0.55)';
+      ctx.fillStyle = 'rgba(10,18,10,0.62)';
       ctx.fillRect(0, 0, 1280, 720);
-      const bob = Math.sin(this.menuT * 2) * 8;
-      G.outlinedText(ctx, 'MELON MAYHEM', 640, 108 + bob, 76, '#8ee05c', 'center', '#1a2a10', 14);
-      G.outlinedText(ctx, 'GARDEN ARTILLERY DEFENSE', 640, 162 + bob * 0.5, 24, '#ffe9a0');
+      const bob = Math.sin(this.menuT * 2) * 7;
+      G.outlinedText(ctx, 'MELON MAYHEM', 640, 96 + bob, 74, '#8ee05c', 'center', '#1a2a10', 14);
+      G.outlinedText(ctx, 'GARDEN ARTILLERY DEFENSE', 640, 148 + bob * 0.5, 22, '#ffe9a0');
       // difficulty picker
-      G.outlinedText(ctx, 'CHOOSE YOUR DEFENSE', 640, 252, 20, '#cfe8c2');
+      G.outlinedText(ctx, 'CHOOSE YOUR DEFENSE', 640, 232, 18, '#cfe8c2');
       for (const b of this.diffButtons()) {
         const D = G.DIFFS[b.key];
         const sel = this.diffKey === b.key;
+        const hot = inp.rawMx >= b.x && inp.rawMx <= b.x + b.w && inp.rawMy >= b.y && inp.rawMy <= b.y + b.h;
         ctx.save();
-        ctx.globalAlpha = sel ? 1 : 0.6;
-        ctx.fillStyle = sel ? 'rgba(22,34,18,0.92)' : 'rgba(14,20,12,0.7)';
+        ctx.globalAlpha = sel ? 1 : (hot ? 0.88 : 0.65);
+        ctx.fillStyle = sel ? 'rgba(22,36,18,0.94)' : 'rgba(14,20,12,0.75)';
         roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
-        ctx.strokeStyle = sel ? D.color : 'rgba(207,232,194,0.45)';
+        ctx.strokeStyle = sel ? D.color : (hot ? '#cfe8c2' : 'rgba(207,232,194,0.45)');
         ctx.lineWidth = sel ? 3.5 : 2;
         roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.stroke();
         G.outlinedText(ctx, D.label, b.x + b.w / 2, b.y + 24, 21, sel ? D.color : '#cfe8c2');
@@ -3600,27 +4885,83 @@
       }
       // preview: idle pult + zombie (2D mode; 3D shows the live scene instead)
       if (!G.IS3D) {
-      ctx.save();
-      ctx.translate(430, 655);
-      ctx.scale(1.1, 1.1);
-      G.Sprites.drawPult(ctx, { squash: Math.sin(this.menuT * 2.2) * 0.04, armAng: -0.55, holding: true, charge: 0 });
-      ctx.restore();
-      ctx.save();
-      ctx.translate(850, 655);
-      ctx.scale(1.1, 1.1);
-      G.Sprites.drawZombie(ctx, { pose: 'hold', walkPhase: 0, seed: 3, hitFlash: 0, shield: false, helmet: true, dents: 0, dieT: 0, type: 'shambler', kneelTimer: 0 }, this.menuT);
-      ctx.restore();
+        ctx.save();
+        ctx.translate(215, 655);
+        ctx.scale(1.05, 1.05);
+        G.Sprites.drawPult(ctx, { squash: Math.sin(this.menuT * 2.2) * 0.04, armAng: -0.55, holding: true, charge: 0 });
+        ctx.restore();
+        ctx.save();
+        ctx.translate(1065, 655);
+        ctx.scale(1.05, 1.05);
+        G.Sprites.drawZombie(ctx, { pose: 'hold', walkPhase: 0, seed: 3, hitFlash: 0, shield: false, helmet: true, dents: 0, dieT: 0, type: 'shambler', kneelTimer: 0 }, this.menuT);
+        ctx.restore();
       }
-      const pulse = 0.75 + Math.sin(this.menuT * 4) * 0.25;
-      ctx.globalAlpha = pulse;
-      G.outlinedText(ctx, 'CLICK TO DEFEND YOUR BRAIN', 640, 408, 28, '#ffffff');
-      ctx.globalAlpha = 1;
-      G.outlinedText(ctx, 'Hold LMB — power climbs, parks at MAX for half a beat, then restarts · release to lob', 640, 462, 16, '#cfe8c2');
-      G.outlinedText(ctx, 'Mouse X sets the angle 10°–80° · ground ring = landing spot · HIGH ARC = x2 · RMB iron shell · glory kills forge iron', 640, 488, 16, '#cfe8c2');
-      G.outlinedText(ctx, '1 / 2 / 3 difficulty · W/S hop lanes · P pause · M mute · R restart', 640, 514, 15, '#9fd6a8');
+
+      // Prominent Start CTA Button (adapts prompt to active device)
+      const pb = this.menuPlayButton();
+      const pbHot = inp.rawMx >= pb.x && inp.rawMx <= pb.x + pb.w && inp.rawMy >= pb.y && inp.rawMy <= pb.y + pb.h;
+      const pulse = 0.82 + Math.sin(this.menuT * 4) * 0.18;
+      ctx.save();
+      ctx.fillStyle = pbHot ? 'rgba(46,96,34,0.96)' : 'rgba(26,64,20,0.9)';
+      roundRectPath(ctx, pb.x, pb.y, pb.w, pb.h, 14); ctx.fill();
+      ctx.strokeStyle = pbHot ? '#eaffb0' : '#8ee05c';
+      ctx.lineWidth = pbHot ? 4 : 3;
+      roundRectPath(ctx, pb.x, pb.y, pb.w, pb.h, 14); ctx.stroke();
+      ctx.globalAlpha = pbHot ? 1 : pulse;
+      const cta = inp.device === 'touch' ? 'TAP TO DEFEND YOUR BRAIN'
+        : inp.device === 'gamepad' ? 'PRESS A / START TO DEFEND' : 'CLICK TO DEFEND YOUR BRAIN';
+      G.outlinedText(ctx, cta, pb.x + pb.w / 2, pb.y + pb.h / 2 + 1, 24, '#ffffff');
+      ctx.restore();
+
+      // Unified Controls Card with selectable Touch / Mouse / Gamepad tabs
+      const tabs = this.menuDeviceTabs();
+      for (const tab of tabs) {
+        const active = dev === tab.key;
+        const isLive = inp.device === tab.key;
+        ctx.save();
+        ctx.fillStyle = active ? 'rgba(26,44,22,0.94)' : 'rgba(12,18,12,0.72)';
+        roundRectPath(ctx, tab.x, tab.y, tab.w, tab.h, 10); ctx.fill();
+        ctx.strokeStyle = active ? '#b9ff2e' : 'rgba(207,232,194,0.35)';
+        ctx.lineWidth = active ? 2.5 : 1.5;
+        roundRectPath(ctx, tab.x, tab.y, tab.w, tab.h, 10); ctx.stroke();
+        G.outlinedText(ctx, isLive ? `● ${tab.label}` : tab.label, tab.x + tab.w / 2, tab.y + 17, 13,
+          active ? '#eaffb0' : '#9fd6a8');
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.fillStyle = 'rgba(10,16,10,0.82)';
+      roundRectPath(ctx, 290, 464, 700, 134, 14); ctx.fill();
+      ctx.strokeStyle = 'rgba(185,255,46,0.42)'; ctx.lineWidth = 2;
+      roundRectPath(ctx, 290, 464, 700, 134, 14); ctx.stroke();
+      const lines = dev === 'touch' ? [
+        ['HOP LANE',   'Tap any lane (or left rail to keep your angle)'],
+        ['AIM & LOB',  'Hold & slide X (10°–80°) to charge · release to lob'],
+        ['IRON SHELL', 'Tap bottom-left IRON panel to arm · release to blast'],
+        ['HIGH ARC',   'Steep arcs (>45° + HIGH ARC) score ×2 & stun · 2nd finger cancels'],
+      ] : dev === 'gamepad' ? [
+        ['HOP LANE',   'D-Pad / Left Stick Up–Down or LB / RB'],
+        ['AIM & LOB',  'Left or Right Stick X (10°–80°) · Hold A / RT & release to lob'],
+        ['IRON SHELL', 'LT / X fires instantly · Y arms/disarms with blast preview'],
+        ['HIGH ARC',   'Steep arcs (>45° + HIGH ARC) score ×2 & stun · B cancels · Start pauses'],
+      ] : [
+        ['HOP LANE',   'Click any lane · Mouse Wheel · or W / S / ↑ / ↓'],
+        ['AIM & LOB',  'Mouse X sets angle (10°–80°) · Hold LMB / Space & release to lob'],
+        ['IRON SHELL', 'RMB fires instantly · Click IRON panel or E to arm with preview'],
+        ['HIGH ARC',   'Steep arcs (>45° + HIGH ARC) score ×2 & stun · C cancels · P/M/R'],
+      ];
+      lines.forEach(([k, v], i) => {
+        const ly = 486 + i * 28;
+        G.outlinedText(ctx, k, 314, ly, 13, '#b9ff2e', 'left');
+        G.outlinedText(ctx, v, 434, ly, 14, '#e6f2de', 'left');
+      });
+      ctx.restore();
+
       G.outlinedText(ctx, G.SHORT
         ? 'SHORT GAME — 2 stages, a Don in each  ·  add ?short=0 for the FULL 5-stage campaign'
-        : 'THE FULL CAMPAIGN — 5 stages, two Don fights  ·  ?short=1 for the short game', 640, 540, 14, '#ffd23f');
+        : 'THE FULL CAMPAIGN — 5 stages, two Don fights  ·  ?short=1 for the short game', 640, 624, 14, '#ffd23f');
+      G.outlinedText(ctx, inp.gamepadConnected
+        ? 'Controller detected — switches automatically between Touch, Mouse & Gamepad'
+        : 'Seamless Touch, Mouse/Keyboard & Gamepad support — just press any input', 640, 650, 13, '#9fd6a8');
       ctx.restore();
     }
     /* ================= CELEBRATION SCREENS =================
@@ -3664,6 +5005,7 @@
         ctx.fillStyle = 'rgba(4,6,18,0.30)';
         ctx.fillRect(0, 0, 1280, 720);
         ctx.restore();
+        this.drawSkipPill(ctx);
         return;
       }
 
@@ -3690,10 +5032,22 @@
           : 'Five stages. Nine kinds of undead. Two Dons. Your brain: still yours.', 640, 492, 22, '#ff9e3d');
         G.outlinedText(ctx, EC.quip, 640, 526, 20, '#b9ff2e', 'center', '#04060f', 5);
         G.outlinedText(ctx, EC.thanks, 640, 558, 24, '#f4f2e6');
-        const pulse = 0.7 + Math.sin(performance.now() / 250) * 0.3;
-        ctx.save(); ctx.globalAlpha = pulse;
-        G.outlinedText(ctx, 'ENTER — BACK TO THE MENU  ·  R — REPLAY THE FINALE', 640, 664, 24, '#ffd23f');
-        ctx.restore();
+        const dev = this.input.device;
+        for (const b of this.stageClearButtons()) {
+          const hot = this.input.rawMx >= b.x && this.input.rawMx <= b.x + b.w &&
+            this.input.rawMy >= b.y && this.input.rawMy <= b.y + b.h;
+          ctx.save();
+          ctx.fillStyle = hot ? 'rgba(34,52,28,0.95)' : 'rgba(12,18,28,0.86)';
+          roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+          ctx.strokeStyle = b.color; ctx.lineWidth = hot ? 4 : 2.5;
+          roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.stroke();
+          G.outlinedText(ctx, b.label, b.x + b.w / 2, b.y + 22, 20, b.color);
+          const sub = b.key === 'menu'
+            ? (dev === 'touch' ? 'tap' : dev === 'gamepad' ? 'press A' : 'click or ENTER')
+            : (dev === 'touch' ? 'tap' : dev === 'gamepad' ? 'press X' : 'click or R');
+          G.outlinedText(ctx, sub, b.x + b.w / 2, b.y + 43, 12, '#cfe8c2');
+          ctx.restore();
+        }
         return;
       }
 
@@ -3728,10 +5082,21 @@
       G.outlinedText(ctx, `SCORE ${this.score}   ·   HI ${this.highScore}`, 640, 400, 22, '#ffffff');
       G.outlinedText(ctx, NEXT[S] || `NEXT — STAGE ${S + 1}`, 640, 456, 24, '#ff8080');
       if (S === 4) G.outlinedText(ctx, 'Twelve high arcs take the cap. Twelve more take the rug. Then forty clean hits.', 640, 490, 17, '#cfe8c2');
-      const pulse = 0.7 + Math.sin(performance.now() / 250) * 0.3;
-      ctx.save(); ctx.globalAlpha = pulse;
-      G.outlinedText(ctx, `PRESS ENTER — ON TO STAGE ${S + 1}`, 640, 540, 28, '#ffd23f');
-      ctx.restore();
+      const dev = this.input.device;
+      for (const b of this.stageClearButtons()) {
+        const hot = this.input.rawMx >= b.x && this.input.rawMx <= b.x + b.w &&
+          this.input.rawMy >= b.y && this.input.rawMy <= b.y + b.h;
+        ctx.save();
+        ctx.fillStyle = hot ? 'rgba(38,68,26,0.95)' : 'rgba(16,30,14,0.9)';
+        roundRectPath(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill();
+        ctx.strokeStyle = hot ? '#eaffb0' : b.color; ctx.lineWidth = hot ? 4 : 3;
+        roundRectPath(ctx, b.x, b.y, b.w, b.h, 14); ctx.stroke();
+        G.outlinedText(ctx, b.label, b.x + b.w / 2, b.y + 23, 22, b.color);
+        const sub = dev === 'touch' ? 'tap to continue'
+          : dev === 'gamepad' ? 'press A to continue' : 'click or press ENTER';
+        G.outlinedText(ctx, sub, b.x + b.w / 2, b.y + 45, 13, '#cfe8c2');
+        ctx.restore();
+      }
       ctx.restore();
     }
     /* The good-riddance card. The hole has shut over the Don, and the lawn
@@ -3773,10 +5138,7 @@
       G.outlinedText(ctx, s.sub, 640, 348, 24, '#cfe8c2');
       // the big goodbye: shrinks to stay inside the card on the longer ones
       G.outlinedText(ctx, s.bye, 640, 432, s.bye.length > 32 ? 36 : 46, '#ffd23f', 'center', '#241004', 11);
-      const pulse = 0.55 + Math.sin(performance.now() / 240) * 0.25;
-      ctx.save(); ctx.globalAlpha = pulse;
-      G.outlinedText(ctx, 'ENTER — LET THE CHASE BEGIN', 640, 694, 15, '#cfe8c2');
-      ctx.restore();
+      this.drawSkipPill(ctx, 'SKIP TO CHASE  ▶');
     }
     /* The parade itself. 2D: the sprite painters march over the live field
        (the same layer the fireworks use). 3D: real rigs chase on the lawn
@@ -3788,7 +5150,7 @@
       const N = P.cast.length;
       const is3d = G.IS3D && !!G.R3.parade3d;
       let psx = 0, psy = 0;
-      if (!is3d) {
+      if (!is3d && P.leg !== 1.5) {
         const GY = 648;
         for (let i = 0; i < N; i++) {
           const c = P.cast[i];
@@ -3806,13 +5168,13 @@
         }
         // the pult — chasing in leg 1, fleeing in leg 2 (the outsider of the line)
         psx = P.leg === 1 ? P.px - N * P.gap : P.px;
-        psy = GY - Math.abs(Math.sin(time * 9)) * 7;
+        psy = GY - Math.abs(Math.sin(time * 13.5)) * 7;
         ctx.save();
         ctx.translate(psx, psy);
         ctx.scale(P.leg === 1 ? 1 : -1, 1);
-        G.Sprites.drawPult(ctx, { squash: 0.05 + Math.sin(time * 9) * 0.04, armAng: -0.95 + Math.sin(time * 6) * 0.3, holding: true, charge: 0 });
+        G.Sprites.drawPult(ctx, { squash: 0.05 + Math.sin(time * 13.5) * 0.04, armAng: -0.95 + Math.sin(time * 9) * 0.3, holding: true, charge: 0 });
         ctx.restore();
-      } else {
+      } else if (is3d) {
         // the rigs play on the lawn — anchor the overlay on the chase pult
         const u = px => 5 + (px - 640) / 100;
         const pu = u(P.leg === 1 ? P.px - N * P.gap : P.px);
@@ -3844,10 +5206,7 @@
       roundRectPath(ctx, 310, 36, 660, 54, 12); ctx.stroke();
       G.outlinedText(ctx, cap, 640, 70, 21, '#ffe9a0');
       ctx.restore();
-      const pulse = 0.55 + Math.sin(performance.now() / 240) * 0.25;
-      ctx.save(); ctx.globalAlpha = pulse;
-      G.outlinedText(ctx, 'ENTER — SKIP TO THE FIREWORKS', 640, 694, 15, '#cfe8c2');
-      ctx.restore();
+      this.drawSkipPill(ctx, 'SKIP PARADE  ▶');
     }
     /* ================= THE ROAST =================
        After the chase: the neighborhood report scrolls up the burning sky —
@@ -4128,10 +5487,7 @@
         y += this.roastSlot(ln);
       }
       ctx.restore();
-      const pulse = 0.55 + Math.sin(performance.now() / 240) * 0.25;
-      ctx.save(); ctx.globalAlpha = pulse;
-      G.outlinedText(ctx, 'ENTER — SKIP TO THE END', 640, 694, 15, '#cfe8c2');
-      ctx.restore();
+      this.drawSkipPill(ctx, 'SKIP TO END  ▶');
     }
     /* The Don's exit. One ceremony, BOTH render paths: still on his feet and
        groggy he RAMBLES — three bubbles, each one popping up somewhere new
@@ -4212,10 +5568,10 @@
         }
       }
       ctx.restore();
-      const pulse = 0.55 + Math.sin(time * 4) * 0.25;
-      ctx.save(); ctx.globalAlpha = pulse;
-      G.outlinedText(ctx, 'ENTER — SKIP THE SEND-OFF', 640, 694, 15, '#cfe8c2');
-      ctx.restore();
+      const skipLbl = D.phase !== 'fall'
+        ? (D.mode === 'swallow' ? 'SKIP SPEECH  ▶' : 'SKIP TO CHOPPER  ▶')
+        : (D.mode === 'swallow' ? 'SKIP PIT  ▶' : 'SKIP FLIGHT  ▶');
+      this.drawSkipPill(ctx, skipLbl);
     }
     /* THE FLIGHT, 2D — the same beats through the same channels, in screen
        px. The depth the 3D camera gives for free is faked with a distance
@@ -4295,7 +5651,8 @@
          tipped flat onto the turf and shrunk to half size right there on the
          floor. He lies here through his last thought and the whole approach,
          and it is this same half-size man the rope eventually lifts. */
-      if (D.mode !== 'swallow' && (D.colK || 0) > 0 && !D.donDown && !(P && P.airborne)) {
+      const collapsedOnLawn = D.mode !== 'swallow' && (D.colK || 0) > 0 && !D.donDown && !(P && P.airborne);
+      if (collapsedOnLawn) {
         const colK = D.colK, figS = P ? P.apD : 1;
         const tt = clamp(0.9 * colK / 0.85, 0, 1), e = tt * tt;
         // a lying man's shadow is a WIDE one
@@ -4313,7 +5670,8 @@
           this.drawDizzyHalo(ctx, -4, -192, 1, time, dizK);
           ctx.restore();
         }
-        return;
+        // Keep falling through during 'fall' so the incoming helicopter and rope draw over him!
+        if (D.phase !== 'fall') return;
       }
 
       /* ---- down and staying down: the crater, the corpse, and the wreck */
@@ -4343,7 +5701,7 @@
       const px = P ? x + P.don.col * B.colW * s : x;
       const py = P ? farD.gy - P.don.y * s : gy;   // don.y already carries the scale
       const hangK = P ? (P.don.hangK || 0) : 0;
-      if (!pastHorizon) {
+      if (!collapsedOnLawn && !pastHorizon) {
         if (P.airborne) {
           // the higher he is, the wider and fainter the contact patch under him
           const k = clamp((P.don.y - 182 * figS) / 140, 0, 1);
@@ -4372,7 +5730,7 @@
         if (dizK > 0.02 && !P.airborne) this.drawDizzyHalo(ctx, -4, -192, 1, time, dizK);
         ctx.restore();
       }
-      if (!P) return;
+      if (!P || D.phase !== 'fall') return;
 
       /* ---- the rope, and the chopper on the end of it ---- */
       const hx = x + P.heli.col * B.colW * s;
@@ -4819,26 +6177,71 @@
         frac > 0.4 ? '#ffe9a0' : '#ff8080');
       ctx.restore();
 
-      // ---- the two ways out. Hover lights them; the clock decides if you don't.
-      for (const b of this.gameoverButtons()) {
-        const hot = this.input.rawMx >= b.x && this.input.rawMx <= b.x + b.w
+      // ---- the two ways out. Hover or Gamepad focus lights them; the clock decides if you don't.
+      const dev = this.input.device;
+      this.gameoverButtons().forEach((b, idx) => {
+        const mouseHot = dev === 'mouse' && this.input.rawMx >= b.x && this.input.rawMx <= b.x + b.w
           && this.input.rawMy >= b.y && this.input.rawMy <= b.y + b.h;
+        const padHot = dev === 'gamepad' && this.gameoverFocus === idx;
+        const hot = mouseHot || padHot;
         ctx.save();
-        ctx.fillStyle = hot ? 'rgba(34,46,26,0.95)' : 'rgba(14,20,12,0.85)';
+        ctx.fillStyle = hot ? 'rgba(34,50,26,0.95)' : 'rgba(14,20,12,0.86)';
         roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
-        ctx.strokeStyle = b.color; ctx.lineWidth = hot ? 4 : 2.5;
+        ctx.strokeStyle = hot ? '#eaffb0' : b.color; ctx.lineWidth = hot ? 4 : 2.5;
         roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.stroke();
         G.outlinedText(ctx, b.label, b.x + b.w / 2, b.y + 26, 22, b.color);
-        G.outlinedText(ctx, b.key === 'restart' ? 'press R or ENTER' : 'press Q', b.x + b.w / 2, b.y + 50, 14, '#9fd6a8');
+        const sub = b.key === 'restart'
+          ? (dev === 'touch' ? 'tap to retry' : dev === 'gamepad' ? 'press A' : 'click · R · ENTER')
+          : (dev === 'touch' ? 'tap to quit' : dev === 'gamepad' ? 'press B' : 'click · Q');
+        G.outlinedText(ctx, sub, b.x + b.w / 2, b.y + 50, 14, '#9fd6a8');
         ctx.restore();
-      }
+      });
     }
     drawPause(ctx) {
+      const inp = this.input;
+      const dev = inp.device;
       ctx.save();
-      ctx.fillStyle = 'rgba(10,18,10,0.55)';
+      ctx.fillStyle = 'rgba(8,14,8,0.68)';
       ctx.fillRect(0, 0, 1280, 720);
-      G.outlinedText(ctx, 'PAUSED', 640, 330, 60, '#ffffff');
-      G.outlinedText(ctx, 'P to resume · M mute · R restart', 640, 390, 20, '#cfe8c2');
+      // Modal frame
+      ctx.fillStyle = 'rgba(12,20,12,0.92)';
+      roundRectPath(ctx, 370, 150, 540, 444, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(185,255,46,0.55)'; ctx.lineWidth = 3;
+      roundRectPath(ctx, 370, 150, 540, 444, 18); ctx.stroke();
+
+      G.outlinedText(ctx, 'PAUSED', 640, 202, 50, '#ffffff');
+      const devLbl = dev === 'touch' ? 'ACTIVE CONTROLS: TOUCH'
+        : dev === 'gamepad' ? 'ACTIVE CONTROLS: GAMEPAD' : 'ACTIVE CONTROLS: MOUSE · KEYBOARD';
+      G.outlinedText(ctx, devLbl, 640, 238, 13, '#b9ff2e');
+
+      this.pauseButtons().forEach((b, idx) => {
+        const mouseHot = dev === 'mouse' && inp.rawMx >= b.x && inp.rawMx <= b.x + b.w
+          && inp.rawMy >= b.y && inp.rawMy <= b.y + b.h;
+        const padHot = dev === 'gamepad' && this.pauseFocus === idx;
+        const hot = mouseHot || padHot;
+        ctx.save();
+        ctx.fillStyle = hot ? 'rgba(34,54,28,0.96)' : 'rgba(18,26,18,0.85)';
+        roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+        ctx.strokeStyle = hot ? '#eaffb0' : b.color; ctx.lineWidth = hot ? 3.5 : 2;
+        roundRectPath(ctx, b.x, b.y, b.w, b.h, 12); ctx.stroke();
+        G.outlinedText(ctx, hot && dev === 'gamepad' ? `▸ ${b.label}` : b.label,
+          b.x + b.w / 2, b.y + b.h / 2 + 1, 20, b.color);
+        ctx.restore();
+      });
+
+      // Compact control quick-guide tailored to active input device
+      const help1 = dev === 'touch'
+        ? 'Tap lane to hop · Hold & slide X to aim & charge · Release to lob'
+        : dev === 'gamepad'
+          ? 'D-Pad/Stick Y/LB-RB: lane · Stick X: angle · Hold A/RT: lob'
+          : 'Click lane/Wheel/W-S: lane · Mouse X: angle · Hold LMB/Space: lob';
+      const help2 = dev === 'touch'
+        ? 'Tap bottom-left IRON to arm · 2nd finger or CANCEL pill aborts shot'
+        : dev === 'gamepad'
+          ? 'LT/X: instant iron · Y: arm iron · B: cancel/resume · Start: pause'
+          : 'RMB: instant iron · Click IRON / E: arm · C: cancel · P/M/R';
+      G.outlinedText(ctx, help1, 640, 534, 13, '#cfe8c2');
+      G.outlinedText(ctx, help2, 640, 558, 13, '#9fd6a8');
       ctx.restore();
     }
   }

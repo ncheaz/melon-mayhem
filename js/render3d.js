@@ -991,113 +991,184 @@
   R3.EXPO = EXPO;
 
   /* prop builders, keyed by the same ids the 2D painter uses.
-     Each returns a Group whose origin is the documented anchor. */
+     Upgraded to authentic Plants vs. Zombies 1 likenesses: red-paint-dripping
+     bucket, square-base traffic cone, crimson #99 football helmet with tubular
+     facemask, glowing headlamp hard hat, V-folded Daily Zombie newspaper,
+     horizontal fiberglass vaulting pole, and waving pink-brain flag! */
   const ZPROP3D = {
     /* head-local (origin = neck top; cranium centred at +PX(15), crown at PX(31)) */
     cone(g, M_) {
-      const c = M_('#e8752a'), cD = M_('#a94a12'), band = M_('#f2f0e6');
-      const b = new T.Group(); b.rotation.z = -0.06;
-      b.add(mesh(GEO.coneHi, c, PX(14), PX(40), PX(14), 0, PX(42), 0));        // spans 22..62
-      b.add(mesh(GEO.cylHi, cD, PX(15), PX(4.5), PX(15), 0, PX(22), 0));      // flared base
-      b.add(mesh(GEO.cylHi, band, PX(11.8), PX(3.6), PX(11.8), 0, PX(29), 0));
-      b.add(mesh(GEO.cylHi, band, PX(8.8), PX(3.0), PX(8.8), 0, PX(38), 0));
+      const c = M_('#f0721e'), cD = M_('#b84a0c'), band = M_('#f7f5ee');
+      const b = new T.Group(); b.rotation.z = -0.10; b.rotation.x = 0.08;
+      // Classic PvZ square rubber traffic-cone base + tall safety-orange cone with 2 white stripes
+      b.add(mesh(GEO.box, cD, PX(33), PX(4.5), PX(33), 0, PX(22.5), 0));
+      b.add(mesh(GEO.coneHi, c, PX(14.5), PX(44), PX(14.5), 0, PX(45), 0));
+      b.add(mesh(GEO.cylHi, band, PX(11.6), PX(4.4), PX(11.6), 0, PX(31), 0));
+      b.add(mesh(GEO.cylHi, band, PX(8.4), PX(3.6), PX(8.4), 0, PX(41), 0));
       g.add(b); return b;
     },
     bucket(g, M_, MK_) {
       const MK = MK_ || M_;
-      const m = MK('#b6bfc8'), mD = MK('#7c858e'), mH = MK('#e2e9ef');
-      const b = new T.Group(); b.rotation.z = 0.07;
-      // rim rides just above the brow so the whole face stays readable
-      b.add(mesh(GEO.cylHi, m, PX(18.5), PX(40), PX(18.5), 0, PX(42), 0));    // spans 22..62
-      b.add(mesh(GEO.cylHi, mH, PX(19.2), PX(5), PX(19.2), 0, PX(60), 0));    // rim
-      b.add(mesh(GEO.cylHi, mD, PX(18.8), PX(4), PX(18.8), 0, PX(23), 0));    // bottom lip
-      const bail = mesh(GEO.torus, mD, PX(15), PX(15), PX(9), 0, PX(58), 0);
-      bail.rotation.y = Math.PI / 2; b.add(bail);
-      const d1 = mesh(GEO.sphereLo, mD, PX(6), PX(3.8), PX(6), -PX(15), PX(40), 0);    // dent
-      const d2 = mesh(GEO.sphereLo, mD, PX(4.6), PX(3.2), PX(4.6), PX(14), PX(52), 0); // dent
-      const d3 = mesh(GEO.sphereLo, mD, PX(5.2), PX(3.4), PX(5.2), 0, PX(34), PX(17)); // dent, camera side
+      // Iconic PvZ Buckethead: galvanized steel bucket with DRIPPING RED PAINT splashes!
+      const bTex = canvasTex(256, 128, (c, w, h) => {
+        const gr = c.createLinearGradient(0, 0, w, 0);
+        gr.addColorStop(0, '#9aa5b0'); gr.addColorStop(0.35, '#cfd8e0');
+        gr.addColorStop(0.7, '#adb7c2'); gr.addColorStop(1, '#9aa5b0');
+        c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        // Subtle horizontal bucket rib lines
+        c.fillStyle = 'rgba(70,80,90,0.28)';
+        c.fillRect(0, h * 0.16, w, 4); c.fillRect(0, h * 0.80, w, 4);
+        // Thick crimson-red paint coat on top rim with organic PvZ drips down the sides!
+        c.fillStyle = '#c82422';
+        c.fillRect(0, 0, w, h * 0.28);
+        const drips = [
+          [0.08, 0.72, 16], [0.19, 0.50, 12], [0.30, 0.86, 18], [0.43, 0.58, 14],
+          [0.54, 0.78, 17], [0.67, 0.48, 12], [0.78, 0.82, 16], [0.90, 0.60, 13],
+        ];
+        for (const [u, len, rw] of drips) {
+          c.beginPath();
+          c.roundRect ? c.roundRect(u * w - rw / 2, h * 0.18, rw, len * h * 0.76, rw / 2)
+            : c.fillRect(u * w - rw / 2, h * 0.18, rw, len * h * 0.76);
+          c.fill();
+        }
+        // Bright highlight glints on wet red paint drips
+        c.fillStyle = 'rgba(255,165,150,0.45)';
+        for (const [u, len] of drips) {
+          c.beginPath(); c.arc(u * w - 2, h * (0.18 + len * 0.62), 3, 0, TAU_); c.fill();
+        }
+      });
+      const mPainted = new T.MeshToonMaterial({ map: bTex, color: 0xffffff, gradientMap: GRAD_M });
+      rim(mPainted, 0xdff0ff, 2.0, 0.28);
+      const mD = MK('#7c858e'), mH = MK('#d4dce4'), mRed = M_('#c82422');
+      const b = new T.Group(); b.rotation.z = 0.08; b.rotation.x = -0.05;
+      // Slightly tapered inverted bucket (narrower at top bottom-of-bucket, wider at open rim)
+      const bodyGeo = new T.CylinderGeometry(PX(16.0), PX(20.2), PX(38), 22);
+      const bodyM = new T.Mesh(bodyGeo, mPainted);
+      bodyM.position.set(0, PX(41), 0); bodyM.castShadow = true; b.add(bodyM);
+      b.add(mesh(GEO.cylHi, mRed, PX(16.2), PX(3.5), PX(16.2), 0, PX(60), 0));      // red-painted top base
+      const lip = mesh(GEO.torusHi, mH, PX(20.2), PX(20.2), PX(4.5), 0, PX(22.5), 0); // rolled open rim
+      lip.rotation.x = Math.PI / 2; b.add(lip);
+      // Iconic bent wire bail handle hanging forward over his face/jaw!
+      const bail = new T.Mesh(new T.TorusGeometry(PX(19.5), PX(1.3), 8, 22, Math.PI), mD);
+      bail.position.set(-PX(1), PX(30), 0);
+      bail.rotation.y = Math.PI / 2;
+      bail.rotation.x = 2.35;
+      b.add(bail);
+      const d1 = mesh(GEO.sphereLo, mD, PX(6), PX(3.8), PX(6), -PX(17), PX(40), 0);
+      const d2 = mesh(GEO.sphereLo, mD, PX(4.6), PX(3.2), PX(4.6), PX(15), PX(52), 0);
+      const d3 = mesh(GEO.sphereLo, mD, PX(5.2), PX(3.4), PX(5.2), 0, PX(34), PX(18));
       b.add(d1); b.add(d2); b.add(d3);
-      // bucket damage feedback: dents + tint + tilt as the 5-hit economy drains
       b.userData.dents = [d1, d2, d3];
-      b.userData.tint = m;
+      b.userData.tint = mPainted;
       g.add(b); return b;
     },
     helmet(g, M_, MK_) {
+      // Iconic PvZ Football Zombie crimson shell + white center stripe + metallic grey facemask cage!
       const MK = MK_ || M_;
-      const c = M_('#cf3b31'), cD = M_('#8d1f18'), pad = M_('#e2ddcd'), met = MK('#7e8792');
+      const c = M_('#cc2420'), cD = M_('#861210'), stripe = M_('#f6f5ef'), met = MK('#9aa4ae');
       const b = new T.Group();
-      b.add(mesh(GEO.hemi, c, PX(20), PX(21), PX(20), 0, PX(16), 0));         // dome
-      b.add(mesh(GEO.sphere, cD, PX(19.6), PX(4.5), PX(19.6), 0, PX(16), 0)); // shell band
-      b.add(mesh(GEO.box, pad, PX(4.6), PX(3.4), PX(37), 0, PX(32), 0));      // crown stripe
-      for (const s of [-1, 1]) b.add(mesh(GEO.sphere, pad, PX(6.4), PX(7.4), PX(8.4), PX(2), PX(9), s * PX(18.5))); // ear pad
-      // face mask cage, out in front of the face
-      b.add(mesh(GEO.box, met, PX(3), PX(3), PX(23), -PX(18), PX(3), 0));
-      b.add(mesh(GEO.box, met, PX(3), PX(3), PX(21), -PX(14), -PX(5), 0));
-      for (const s of [-1, 1]) b.add(mesh(GEO.box, met, PX(3), PX(14), PX(3), -PX(17), -PX(6), s * PX(9.5)));
+      const dome = new T.Mesh(new T.SphereGeometry(1, 24, 16, 0, TAU_, 0, Math.PI * 0.62), c);
+      dome.scale.set(PX(21.5), PX(21.5), PX(21.5)); dome.position.set(PX(1), PX(15), 0);
+      dome.castShadow = true; b.add(dome);
+      // Bold curved white racing stripe front-to-back across crown
+      const stGeo = new T.TorusGeometry(PX(21.4), PX(2.4), 8, 22, Math.PI * 0.92);
+      const st = new T.Mesh(stGeo, stripe);
+      st.position.set(PX(1), PX(15), 0);
+      st.rotation.z = 0.14;
+      b.add(st);
+      // Side ear-flap shells & jaw guards
+      for (const s of [-1, 1]) {
+        b.add(mesh(GEO.sphere, c, PX(10), PX(11), PX(5.5), -PX(1), PX(6), s * PX(19)));
+        b.add(mesh(GEO.sphereLo, cD, PX(3.2), PX(3.2), PX(2), PX(1), PX(6), s * PX(23))); // ear hole
+      }
+      // 3D tubular metallic grey football facemask cage wrapping across the FRONT (-X) of his jaw!
+      for (const fy of [PX(4.5), -PX(2.0), -PX(8.0)]) {
+        const bar = new T.Mesh(new T.TorusGeometry(PX(15.5), PX(1.55), 8, 20, Math.PI * 0.90), met);
+        bar.position.set(-PX(7.5), fy, 0);
+        bar.rotation.order = 'YXZ';
+        bar.rotation.x = Math.PI / 2;
+        bar.rotation.y = Math.PI * 0.55;  // sweeps right across -X (front of face!)
+        b.add(bar);
+      }
+      for (const s of [-1, 1]) {
+        b.add(mesh(GEO.cylHi, met, PX(1.55), PX(16), PX(1.55), -PX(21.8), -PX(1.8), s * PX(6.8)));
+      }
+      b.add(mesh(GEO.cylHi, met, PX(1.45), PX(14.5), PX(1.45), -PX(23.0), -PX(1.8), 0));
       g.add(b); return b;
     },
     hardhat(g, M_) {
-      const c = M_('#f0c33c'), cD = M_('#a8801a'), lamp = M_('#f6e06a');
-      const b = new T.Group(); b.rotation.z = 0.05;
-      b.add(mesh(GEO.hemi, c, PX(18.5), PX(19), PX(18.5), 0, PX(16), 0));
-      b.add(mesh(GEO.sphere, cD, PX(18.5), PX(3.6), PX(18.5), 0, PX(16), 0));
-      b.add(mesh(GEO.box, c, PX(12), PX(3.6), PX(39), -PX(5), PX(17), 0));    // brim
-      for (const zz of [-PX(7), 0, PX(7)]) b.add(mesh(GEO.box, cD, PX(2), PX(14), PX(2), PX(3), PX(25), zz));
-      b.add(mesh(GEO.cylHi, lamp, PX(5.2), PX(5.2), PX(5.2), -PX(14), PX(23), 0));
+      // Iconic PvZ Digger Zombie bright yellow ribbed miner's helmet + glowing headlamp!
+      const c = M_('#f4c424'), cD = M_('#b8890e'), housing = M_('#383c44');
+      const bulb = flat('#fffbe0');
+      const b = new T.Group(); b.rotation.z = 0.04;
+      b.add(mesh(GEO.hemi, c, PX(19.5), PX(20), PX(19.5), PX(1), PX(16), 0));
+      // Rolled full brim + front visor
+      const brim = mesh(GEO.torusHi, cD, PX(19.8), PX(19.8), PX(4.0), PX(1), PX(16.5), 0);
+      brim.rotation.x = Math.PI / 2; b.add(brim);
+      b.add(mesh(GEO.box, c, PX(14), PX(3.2), PX(32), -PX(11), PX(17), 0));
+      // Molded center & side crown ribs
+      for (const rz of [-PX(6.5), 0, PX(6.5)]) {
+        const rib = new T.Mesh(new T.TorusGeometry(PX(19.2), PX(1.6), 6, 16, Math.PI * 0.82), cD);
+        rib.position.set(PX(1), PX(16.5), rz); rib.rotation.z = 0.28; b.add(rib);
+      }
+      // Miner's headlamp: dark metallic housing + glowing unlit white-yellow lens!
+      const lampH = mesh(GEO.cylHi, housing, PX(6.2), PX(7.5), PX(6.2), -PX(16.5), PX(24.5), 0);
+      lampH.rotation.z = Math.PI / 2; b.add(lampH);
+      const lens = mesh(GEO.cylHi, bulb, PX(5.0), PX(2.0), PX(5.0), -PX(20.2), PX(24.5), 0);
+      lens.rotation.z = Math.PI / 2; b.add(lens);
       g.add(b); return b;
     },
     headband(g, M_) {
-      const c = M_('#cf3b31'), cD = M_('#8d1f18');
+      // Iconic PvZ Pole Vaulter red-and-white striped 80s sweatband + fluttering knot tails!
+      const c = M_('#d82420'), w = M_('#f8f7f0'), cD = M_('#8f1512');
       const b = new T.Group();
-      const r = mesh(GEO.torus, c, PX(18), PX(18), PX(18), 0, PX(17), 0);
-      r.rotation.x = Math.PI / 2; b.add(r);
-      b.add(mesh(GEO.box, cD, PX(4), PX(3), PX(18), PX(17), PX(17), PX(11)));
-      b.add(mesh(GEO.box, cD, PX(4), PX(3), PX(18), PX(17), PX(17), -PX(11)));
+      const band = mesh(GEO.torusHi, c, PX(18.6), PX(18.6), PX(7.2), PX(0.5), PX(19.0), 0);
+      band.rotation.x = Math.PI / 2; b.add(band);
+      const stripe = mesh(GEO.torusHi, w, PX(19.1), PX(19.1), PX(2.5), PX(0.5), PX(19.0), 0);
+      stripe.rotation.x = Math.PI / 2; b.add(stripe);
+      for (const s of [-1, 1]) {
+        const tail = mesh(GEO.box, cD, PX(14), PX(3.6), PX(2.8), PX(22), PX(17.0), s * PX(4.5));
+        tail.rotation.y = s * 0.35; tail.rotation.z = -0.35; b.add(tail);
+      }
       g.add(b); return b;
     },
     /* torso-local */
     tie(g, M_, y) {
-      const c = M_('#8d3a34'), cD = M_('#5c221e'), st = M_('#d9d3bd');
-      const b = new T.Group(); b.position.set(-PX(2), y, 0);
-      b.add(mesh(GEO.box, c, PX(7), PX(6), PX(9), 0, 0, 0));
-      let yy = -PX(6);
-      for (let i = 0; i < 5; i++) {
-        b.add(mesh(GEO.box, i % 2 ? st : c, PX(6 + i * 0.7), PX(6), PX(3), -PX(1.5), yy, 0));
-        yy -= PX(6);
-      }
+      // Iconic PvZ Browncoat bright crimson red necktie!
+      const c = M_('#d42420'), cD = M_('#8c1412');
+      const b = new T.Group(); b.position.set(-PX(13.2), y, 0);
+      b.add(mesh(GEO.box, cD, PX(3.4), PX(5.4), PX(6.0), 0, 0, 0));                   // Windsor knot
+      b.add(mesh(GEO.box, c, PX(2.8), PX(20), PX(5.6), -PX(0.8), -PX(12.0), 0));      // crimson blade
+      const tip = mesh(GEO.cone, c, PX(3.8), PX(6.8), PX(3.8), -PX(0.8), -PX(24.5), 0);
+      tip.rotation.x = Math.PI; tip.scale.set(0.45, 1, 1); b.add(tip);
       g.add(b); return b;
     },
     pads(g, M_, shoY) {
-      const pad = M_('#e2ddcd'), padD = M_('#a8a292');
+      // Massive Football Zombie crimson-and-white contoured shoulder pads!
+      const pad = M_('#f4f2ea'), red = M_('#cc2a24');
       const b = new T.Group();
       for (const s of [-1, 1]) {
-        b.add(mesh(GEO.sphere, pad, PX(15), PX(9), PX(14), -PX(2), shoY + PX(4), s * PX(17)));
-        b.add(mesh(GEO.sphere, padD, PX(14), PX(3), PX(13), -PX(2), shoY + PX(10), s * PX(17)));
+        b.add(mesh(GEO.sphere, red, PX(17), PX(10), PX(16), -PX(1), shoY + PX(4), s * PX(19)));
+        b.add(mesh(GEO.box, pad, PX(16), PX(3.2), PX(16), -PX(1), shoY + PX(11.5), s * PX(18.5)));
+        b.add(mesh(GEO.sphere, pad, PX(13), PX(6), PX(13), -PX(2), shoY + PX(2), s * PX(22)));
       }
       g.add(b); return b;
     },
     /* held in the world, anchored on the body */
     screen(g, M_, MK_) {
-      // PvZ screen door: PALE painted frame + see-through crosshatch mesh +
-      // yellow kick panel — the mesh must read as SCREEN, not a plank slab.
       const MK = MK_ || M_;
-      const frame = M_('#e8e2d2'), frameD = M_('#c9c2ad'), kick = M_('#e0b53c'),
-            brass = MK('#e0b53c'), latch = M_('#4a4741');
-      const b = new T.Group(); b.position.set(-PX(30), PX(60), 0); b.rotation.y = 0.45; b.rotation.z = 0.05;
-      // stiles + head/sill rails (these cast the door's shadow)
+      const frame = M_('#ece6d6'), frameD = M_('#c9c2ad'), kick = M_('#e2b638'),
+            brass = MK('#e8bf42'), latch = M_('#4a4741');
+      const b = new T.Group(); b.position.set(-PX(38), PX(54), 0); b.rotation.y = 0.28; b.rotation.z = 0.04;
       for (const s of [-1, 1]) b.add(mesh(GEO.box, frame, PX(5), PX(112), PX(9), 0, 0, s * PX(24)));
-      b.add(mesh(GEO.box, frameD, PX(5), PX(9), PX(57), 0, PX(52), 0));   // head rail
-      b.add(mesh(GEO.box, frameD, PX(5), PX(9), PX(57), 0, -PX(52), 0));  // sill rail
-      // yellow kick panel across the bottom (the ref's strongest signifier)
-      b.add(mesh(GEO.box, kick, PX(3), PX(18), PX(40), 0, -PX(38), 0));
-      // translucent wire-mesh inset — a REAL weave: light veil + dark grid,
-      // tight repeat so the grid survives minification. NO cast shadow.
+      b.add(mesh(GEO.box, frameD, PX(5), PX(9), PX(57), 0, PX(52), 0));
+      b.add(mesh(GEO.box, frameD, PX(5), PX(7), PX(54), 0, PX(4), 0));    // classic mid mullion bar
+      b.add(mesh(GEO.box, frameD, PX(5), PX(9), PX(57), 0, -PX(52), 0));
+      b.add(mesh(GEO.box, kick, PX(3.2), PX(18), PX(40), 0, -PX(38), 0));
       const meshTex = canvasTex(128, 128, (c, w, h) => {
-        // DARK translucent fill + BRIGHT weave: dark against the light lawn,
-        // light wire over the dark body behind it — the screen reads through
         c.clearRect(0, 0, w, h);
-        c.fillStyle = 'rgba(38,46,42,0.62)'; c.fillRect(0, 0, w, h);
-        c.strokeStyle = 'rgba(200,214,206,0.95)'; c.lineWidth = 1.5;
+        c.fillStyle = 'rgba(38,46,42,0.58)'; c.fillRect(0, 0, w, h);
+        c.strokeStyle = 'rgba(205,218,210,0.95)'; c.lineWidth = 1.5;
         for (let i = -h; i < w + h; i += 4) {
           c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke();
           c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke();
@@ -1110,51 +1181,107 @@
       screenMesh.position.set(0, PX(8), 0);
       screenMesh.userData.noShadow = true;
       b.add(screenMesh);
-      // knob + latch on opposite stiles
-      b.add(mesh(GEO.sphere, brass, PX(4), PX(4), PX(4), -PX(4), -PX(30), PX(20)));
+      b.add(mesh(GEO.sphere, brass, PX(4.2), PX(4.2), PX(4.2), -PX(4), -PX(28), PX(20)));
       b.add(mesh(GEO.box, latch, PX(3), PX(10), PX(3), -PX(4), PX(2), -PX(21)));
       return b;
     },
     paper(g, M_) {
-      const p = M_('#e8e4d3'), ink = M_('#4a4741');
-      const b = new T.Group(); b.position.set(-PX(28), PX(92), 0); b.rotation.y = 0.62;
-      b.add(mesh(GEO.box, p, PX(3), PX(48), PX(54), 0, 0, 0));
-      b.add(mesh(GEO.box, ink, PX(1.2), PX(6), PX(42), -PX(2), PX(17), 0));
-      for (let i = 0; i < 6; i++) b.add(mesh(GEO.box, ink, PX(1), PX(2.4), PX(44), -PX(2), PX(9 - i * 6.4), 0));
+      // Iconic PvZ open V-folded two-page newspaper with real masthead & columns!
+      const pTex = canvasTex(256, 192, (c, w, h) => {
+        c.fillStyle = '#ece6d4'; c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#9e9784'; c.lineWidth = 4; c.strokeRect(4, 4, w - 8, h - 8);
+        c.fillStyle = '#2a2622';
+        c.font = '900 22px Georgia, serif'; c.textAlign = 'center';
+        c.fillText('THE DAILY ZOMBIE', w * 0.5, 30);
+        c.fillRect(14, 38, w - 28, 3);
+        // Cartoon photo box + text columns
+        c.fillStyle = '#687464'; c.fillRect(18, 48, 92, 66);
+        c.fillStyle = '#3a3530';
+        for (let r = 0; r < 6; r++) c.fillRect(122, 52 + r * 11, 114, 5);
+        for (let r = 0; r < 5; r++) {
+          c.fillRect(18, 126 + r * 11, 96, 5);
+          c.fillRect(126, 126 + r * 11, 110, 5);
+        }
+      });
+      const mPaper = new T.MeshToonMaterial({ map: pTex, gradientMap: GRAD_Z, side: T.DoubleSide });
+      const b = new T.Group(); b.position.set(-PX(36), PX(74), 0); b.rotation.y = 0.25;
+      // Left and right folded pages in a crisp open reading V!
+      for (const s of [-1, 1]) {
+        const page = new T.Mesh(new T.BoxGeometry(PX(2.2), PX(46), PX(28)), mPaper);
+        page.position.set(-PX(3.5), 0, s * PX(13.5));
+        page.rotation.y = s * -0.26;
+        page.castShadow = true;
+        b.add(page);
+      }
       return b;
     },
     pole(g, M_, MK_) {
+      // Iconic PvZ Pole Vaulting Zombie: long fiberglass pole held HORIZONTALLY ready to plant!
       const MK = MK_ || M_;
-      const p = MK('#c9cfd6'), red = M_('#c0392b');
-      const b = new T.Group(); b.position.set(-PX(12), PX(74), 0); b.rotation.z = 0.42;
-      b.add(mesh(GEO.cylHi, p, PX(4), PX(126), PX(4), 0, 0, 0));
-      b.add(mesh(GEO.cylHi, red, PX(4.6), PX(6), PX(4.6), 0, PX(40), 0));
-      b.add(mesh(GEO.cylHi, red, PX(4.6), PX(6), PX(4.6), 0, PX(14), 0));
-      b.add(mesh(GEO.sphere, p, PX(4.6), PX(3.6), PX(4.6), 0, PX(64), 0));
+      const p = MK('#d8dee4'), red = M_('#cc2622'), grip = M_('#2a2a2e');
+      const b = new T.Group(); b.position.set(-PX(16), PX(68), PX(14));
+      b.rotation.z = 1.46;   // nearly horizontal, angled slightly down forward!
+      b.add(mesh(GEO.cylHi, p, PX(3.4), PX(138), PX(3.4), 0, 0, 0));
+      b.add(mesh(GEO.cylHi, grip, PX(3.9), PX(24), PX(3.9), 0, -PX(10), 0));          // hand grip
+      b.add(mesh(GEO.cylHi, red, PX(4.0), PX(7), PX(4.0), 0, PX(42), 0));
+      b.add(mesh(GEO.cylHi, red, PX(4.0), PX(7), PX(4.0), 0, PX(24), 0));
+      b.add(mesh(GEO.sphere, grip, PX(4.2), PX(4.2), PX(4.2), 0, PX(69), 0));         // rubber tip
       return b;
     },
     pick(g, M_, MK_) {
+      // Authentic curved double-pointed miner's steel pickaxe!
       const MK = MK_ || M_;
-      const w = M_('#a8763f'), m = MK('#9aa3ac');
-      const b = new T.Group(); b.position.set(-PX(26), PX(64), 0); b.rotation.z = -0.5; b.rotation.y = 0.7;
-      b.add(mesh(GEO.cylHi, w, PX(3.4), PX(70), PX(3.4), 0, 0, 0));
-      b.add(mesh(GEO.box, m, PX(6), PX(7), PX(46), 0, PX(34), 0));
-      b.add(mesh(GEO.coneHi, m, PX(4), PX(14), PX(4), 0, PX(40), PX(24)));
+      const w = M_('#9a6832'), m = MK('#8c96a0');
+      const b = new T.Group(); b.position.set(-PX(26), PX(74), PX(22)); b.rotation.z = -0.32; b.rotation.y = 0.22;
+      b.add(mesh(GEO.cylHi, w, PX(3.2), PX(68), PX(3.2), 0, 0, 0));
+      b.add(mesh(GEO.box, m, PX(7), PX(7), PX(14), 0, PX(34), 0));                    // collar
+      for (const s of [-1, 1]) {
+        const blade = mesh(GEO.coneHi, m, PX(4.2), PX(24), PX(3.2), 0, PX(31), s * PX(16));
+        blade.rotation.x = s * (Math.PI * 0.5 + 0.24);
+        b.add(blade);
+      }
       return b;
     },
     flag(g, M_, MK_) {
+      // Iconic PvZ Flag Zombie: tattered crimson pennant with PINK BRAIN emblem waving in the breeze!
       const MK = MK_ || M_;
-      const p = MK('#c9cfd6'), c = M_('#c0392b'), cD = M_('#7f2018'), bone = M_('#ece8d6');
-      // angled forward and yawed so the banner reads from the game camera
-      const b = new T.Group(); b.position.set(-PX(18), PX(104), 0);
-      b.rotation.z = -0.26; b.rotation.y = 0.85;
-      b.add(mesh(GEO.cylHi, p, PX(3), PX(100), PX(3), 0, 0, 0));
-      b.add(mesh(GEO.sphere, p, PX(4), PX(4), PX(4), 0, PX(52), 0));
-      b.add(mesh(GEO.box, c, PX(2.5), PX(38), PX(52), 0, PX(30), -PX(27)));
-      b.add(mesh(GEO.box, cD, PX(3.5), PX(38), PX(9), 0, PX(30), -PX(53)));
-      b.add(mesh(GEO.sphere, bone, PX(9), PX(9), PX(5), -PX(3), PX(33), -PX(27)));
-      b.add(mesh(GEO.sphere, cD, PX(2.6), PX(2.8), PX(2.6), -PX(6.5), PX(34), -PX(22)));
-      b.add(mesh(GEO.sphere, cD, PX(2.6), PX(2.8), PX(2.6), -PX(6.5), PX(34), -PX(32)));
+      const p = M_('#8a6234'), capM = MK('#d8b048');
+      const fTex = canvasTex(256, 160, (c, w, h) => {
+        c.clearRect(0, 0, w, h);
+        // Tattered crimson pennant banner
+        c.fillStyle = '#c82420';
+        c.beginPath();
+        c.moveTo(0, 8); c.lineTo(w - 8, 12);
+        c.lineTo(w - 36, h * 0.34); c.lineTo(w - 6, h * 0.54);
+        c.lineTo(w - 30, h * 0.78); c.lineTo(w - 10, h - 10);
+        c.lineTo(0, h - 6); c.closePath();
+        c.fill();
+        c.strokeStyle = '#7c1210'; c.lineWidth = 6; c.stroke();
+        // Iconic PvZ PINK BRAIN emblem in the center of the flag!
+        const cx = w * 0.44, cy = h * 0.50;
+        c.fillStyle = '#f49cb2'; c.strokeStyle = '#8e384e'; c.lineWidth = 5;
+        c.beginPath(); c.ellipse(cx - 12, cy, 24, 28, -0.15, 0, TAU_); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(cx + 14, cy, 24, 28, 0.15, 0, TAU_); c.fill(); c.stroke();
+        // Brain squiggle folds
+        c.strokeStyle = '#b44f68'; c.lineWidth = 3.5;
+        for (const ox of [-14, 14]) {
+          c.beginPath(); c.arc(cx + ox, cy - 8, 9, 0.2, Math.PI * 1.4); c.stroke();
+          c.beginPath(); c.arc(cx + ox, cy + 9, 8, Math.PI, Math.PI * 2.1); c.stroke();
+        }
+      });
+      const mFlag = new T.MeshBasicMaterial({ map: fTex, transparent: true, alphaTest: 0.1, side: T.DoubleSide });
+      const b = new T.Group(); b.position.set(-PX(24), PX(114), PX(15));
+      b.rotation.z = -0.18; b.rotation.y = 0.65;
+      b.add(mesh(GEO.cylHi, p, PX(3.0), PX(108), PX(3.0), 0, 0, 0));
+      b.add(mesh(GEO.sphere, capM, PX(4.4), PX(4.4), PX(4.4), 0, PX(55), 0));
+      const cloth = new T.Group(); cloth.position.set(0, PX(34), 0);
+      const plane = new T.Mesh(new T.PlaneGeometry(PX(56), PX(38)), mFlag);
+      plane.position.set(0, 0, -PX(28));
+      plane.rotation.y = Math.PI / 2;
+      plane.userData.noShadow = true;
+      cloth.add(plane);
+      b.add(cloth);
+      b.userData.cloth = cloth;
       return b;
     },
   };
@@ -1174,400 +1301,1094 @@
      is exactly the bug class that used to let shots sail through hats.
      It also makes him 2.3× a 3D zombie: the frame can hold him in rows 2-3,
      which is the only place he ever spawns. */
-  /* ---------------- the boss's FACE DECAL ----------------
-     Lifted out of buildBossModel so the DIZZY state can repaint it LIVE:
-     the eulogy calls back with blink=1 and the eyes squeeze shut (the
-     canvas texture is flagged needsUpdate), then open again. The PALE EYE
-     PATCHES are permanent — a panda mask, but cream on the orange. */
+  /* ---------------- the boss's FACE & SKIN TEXTURE ----------------
+     Ultra-smooth airbrushed matte-satin collectible vinyl skin texture mapped
+     onto the sculpted Tonie head (u=0.5 faces -x straight forward, u=0.25 is
+     his right -z, u=0.75 is his left +z). Matches ref_don.jpg: luminous warm
+     golden-peach-apricot vinyl, soft sculptural cheek/forehead/nose highlights,
+     hairline cast shadow, and ultra-soft feathered warm terracotta recesses
+     (ZERO harsh drawn brown lines!). */
   function drawBossFace(c, w, h, blink) {
     const X = v => v * w, Y = v => v * h;
     c.clearRect(0, 0, w, h);
     c.lineJoin = 'round'; c.lineCap = 'round';
-    const OUTL = '#2a1505';
-    // brow ridge — a soft fold, NOT a black bar: the carved ridge is already
-    // there, and two dark brows stack into a unibrow
-    c.fillStyle = 'rgba(150,95,40,0.55)'; c.strokeStyle = 'rgba(42,21,5,0.55)'; c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(X(0.10), Y(0.40)); c.lineTo(X(0.92), Y(0.36));
-    c.lineTo(X(0.90), Y(0.30)); c.lineTo(X(0.08), Y(0.335));
-    c.closePath(); c.fill(); c.stroke();
-    /* The eye row sits LOW on the plate on purpose: the cap brim crosses the
-       upper third, and anything above it is occluded from the game camera. */
-    for (const [ex, sc] of [[0.31, 1.0], [0.70, 0.94]]) {
-      // THE PALE PATCH: bigger than the eye, slightly tilted, cream on orange
-      c.fillStyle = 'rgba(252,242,222,0.96)';
-      c.beginPath(); c.ellipse(X(ex), Y(0.50), X(0.185) * sc, Y(0.112) * sc, -0.05, 0, TAU_); c.fill();
-      c.strokeStyle = 'rgba(178,108,48,0.65)'; c.lineWidth = 3;
-      c.beginPath(); c.ellipse(X(ex), Y(0.50), X(0.185) * sc, Y(0.112) * sc, -0.05, 0, TAU_); c.stroke();
-      if (blink > 0.5) {
-        // THE DIZZY BLINK: squeezed shut — a heavy lid arc and a crease
-        c.strokeStyle = OUTL; c.lineWidth = 6;
-        c.beginPath();
-        c.moveTo(X(ex - 0.115), Y(0.492));
-        c.quadraticCurveTo(X(ex), Y(0.556), X(ex + 0.115), Y(0.488));
-        c.stroke();
-        c.strokeStyle = 'rgba(120,62,18,0.7)'; c.lineWidth = 4;
-        c.beginPath(); c.arc(X(ex), Y(0.515), X(0.085), 0.35, 2.75); c.stroke();
-        continue;
-      }
-      // eye white, small and wide — a squint, not a saucer
-      c.fillStyle = '#fdfbf4'; c.strokeStyle = OUTL; c.lineWidth = 3.4;
-      c.beginPath(); c.ellipse(X(ex), Y(0.50), X(0.122) * sc, Y(0.062) * sc, 0, 0, TAU_); c.fill(); c.stroke();
-      // pupil + catchlight
-      c.fillStyle = '#2e2010';
-      c.beginPath(); c.ellipse(X(ex - 0.026), Y(0.50), X(0.040) * sc, Y(0.042) * sc, 0, 0, TAU_); c.fill();
-      c.fillStyle = '#ffffff';
-      c.beginPath(); c.arc(X(ex + 0.014), Y(0.484), X(0.015), 0, TAU_); c.fill();
-      // the LID: a filled skin-coloured hood that eats the top of the eye,
-      // plus one firm line — the whole expression
-      c.fillStyle = '#e0985a';
+
+    // 1. Rich, warm studio peach-apricot vinyl base (exact ref_don.jpg palette!)
+    const baseGrad = c.createLinearGradient(0, 0, 0, h);
+    baseGrad.addColorStop(0.00, '#f4b57c');
+    baseGrad.addColorStop(0.32, '#f1ab6d');
+    baseGrad.addColorStop(0.64, '#ec9f60');
+    baseGrad.addColorStop(0.88, '#e39152');
+    baseGrad.addColorStop(1.00, '#d88246');
+    c.fillStyle = baseGrad;
+    c.fillRect(0, 0, w, h);
+
+    // Faint blonde side-fringe (visible only when rug is ripped off in Phase 3)
+    c.strokeStyle = 'rgba(246,208,96,0.30)';
+    c.lineWidth = 2.0;
+    for (let i = 0; i < 34; i++) {
+      const t = i / 33;
+      const fx = t < 0.5 ? (t * 0.38) : (0.81 + (t - 0.5) * 0.38);
+      const fy = 0.43 + Math.sin(i * 1.7) * 0.02;
+      c.beginPath(); c.moveTo(X(fx), Y(fy)); c.lineTo(X(fx), Y(fy + 0.11)); c.stroke();
+    }
+
+    // Smooth radial airbrush helper (ZERO hard box seams!)
+    const addGlow = (cx, cy, rx, ry, col, a) => {
+      const r = Math.max(rx, ry);
+      const g = c.createRadialGradient(X(cx), Y(cy), 0, X(cx), Y(cy), X(r));
+      g.addColorStop(0.0, `rgba(${col},${a})`);
+      g.addColorStop(0.52, `rgba(${col},${a * 0.44})`);
+      g.addColorStop(1.0, `rgba(${col},0)`);
+      c.save();
+      c.translate(X(cx), Y(cy));
+      c.scale(rx / r, ry / r);
+      c.fillStyle = g;
+      c.beginPath(); c.arc(0, 0, X(r), 0, TAU_); c.fill();
+      c.restore();
+    };
+
+    // Soft diffused forehead cast shadow under hair overhang (radial — zero hard edge on bare head!)
+    addGlow(0.50, 0.31, 0.20, 0.07, '178,92,38', 0.24);
+
+    // 2. Luminous creamy-peach highlights (brow bone, straight nose bridge, nose tip, upper cheeks, chin)
+    addGlow(0.50, 0.40, 0.10, 0.038, '255,226,194', 0.34);
+    addGlow(0.50, 0.525, 0.018, 0.068, '255,230,200', 0.52);   // crisp nose bridge highlight
+    addGlow(0.50, 0.578, 0.022, 0.016, '255,232,204', 0.48);   // nose tip sheen
+    for (const s of [-1, 1]) {
+      addGlow(0.50 + s * 0.085, 0.558, 0.056, 0.044, '255,216,178', 0.26);
+      addGlow(0.50 + s * 0.068, 0.508, 0.036, 0.013, '255,228,198', 0.42);  // lower-lid rim light
+    }
+    addGlow(0.50, 0.722, 0.048, 0.028, '255,222,188', 0.34);   // rounded chin highlight
+
+    // 3. Sculptural warm terracotta studio depth shading (exact ref_don.jpg facial definition!)
+    // Deep warm knitted glabella frown crease between the golden eyebrows ("11" lines!)
+    addGlow(0.50, 0.448, 0.016, 0.042, '162,76,30', 0.48);
+    c.strokeStyle = 'rgba(148,66,26,0.44)';
+    c.lineWidth = 2.6;
+    for (const gx of [0.491, 0.509]) {
       c.beginPath();
-      c.moveTo(X(ex - 0.135), Y(0.492));
-      c.quadraticCurveTo(X(ex), Y(0.448), X(ex + 0.135), Y(0.490));
-      c.lineTo(X(ex + 0.135), Y(0.430)); c.lineTo(X(ex - 0.135), Y(0.430));
-      c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(58,32,8,0.92)'; c.lineWidth = 5;
-      c.beginPath();
-      c.moveTo(X(ex - 0.138), Y(0.492));
-      c.quadraticCurveTo(X(ex), Y(0.452), X(ex + 0.138), Y(0.490));
+      c.moveTo(X(gx), Y(0.418));
+      c.quadraticCurveTo(X(0.50 + (gx < 0.5 ? -0.005 : 0.005)), Y(0.446), X(gx), Y(0.474));
       c.stroke();
     }
-    // nose
-    c.fillStyle = '#f0ae63'; c.strokeStyle = OUTL; c.lineWidth = 6;
-    c.beginPath();
-    c.moveTo(X(0.50), Y(0.63)); c.lineTo(X(0.66), Y(0.61));
-    c.lineTo(X(0.60), Y(0.76)); c.lineTo(X(0.44), Y(0.72));
-    c.closePath(); c.fill(); c.stroke();
-    // mouth: small, pursed, unimpressed
-    c.fillStyle = '#8c4a40';
-    c.beginPath(); c.ellipse(X(0.40), Y(0.88), X(0.095), Y(0.026), 0, 0, TAU_); c.fill(); c.stroke();
-    c.strokeStyle = OUTL; c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(X(0.24), Y(0.845)); c.quadraticCurveTo(X(0.40), Y(0.825), X(0.56), Y(0.865));
-    c.stroke();
-    // jowl crease
-    c.strokeStyle = 'rgba(154,90,36,0.75)'; c.lineWidth = 6;
-    c.beginPath();
-    c.moveTo(X(0.88), Y(0.74)); c.quadraticCurveTo(X(0.68), Y(0.98), X(0.30), Y(0.95));
-    c.stroke();
+    // Warm sculptural shadow along BOTH sides of the nose bridge & cleanly underneath the nose tip!
+    for (const s of [-1, 1]) {
+      addGlow(0.50 + s * 0.028, 0.538, 0.014, 0.052, '172,82,34', 0.30);
+      addGlow(0.50 + s * 0.018, 0.598, 0.012, 0.008, '126,52,22', 0.54); // crisp soft nostrils
+      // Soft sculptural cheek-to-mouth nasolabial fold (feathered airbrush, matching ref_don.jpg!)
+      addGlow(0.50 + s * 0.048, 0.638, 0.018, 0.046, '174,84,38', 0.26);
+      // Soft lower-lid shadow tuck
+      c.strokeStyle = 'rgba(166,82,36,0.34)';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(X(0.50 + s * 0.042), Y(0.514));
+      c.quadraticCurveTo(X(0.50 + s * 0.068), Y(0.520), X(0.50 + s * 0.092), Y(0.511));
+      c.stroke();
+      // Delicate outer-eye squint lines
+      c.strokeStyle = 'rgba(168,86,40,0.28)';
+      c.lineWidth = 1.6;
+      for (let k = -1; k <= 1; k++) {
+        c.beginPath();
+        c.moveTo(X(0.50 + s * 0.098), Y(0.492 + k * 0.006));
+        c.lineTo(X(0.50 + s * 0.118), Y(0.491 + k * 0.011));
+        c.stroke();
+      }
+      if (blink > 0.5) {
+        c.strokeStyle = '#68381c';
+        c.lineWidth = 3.0;
+        c.beginPath();
+        c.moveTo(X(0.50 + s * 0.068 - 0.026), Y(0.486));
+        c.quadraticCurveTo(X(0.50 + s * 0.068), Y(0.498), X(0.50 + s * 0.068 + 0.026), Y(0.486));
+        c.stroke();
+      }
+    }
+    addGlow(0.50, 0.606, 0.032, 0.015, '160,74,30', 0.46);     // shadow under nose tip
+    addGlow(0.50, 0.684, 0.034, 0.014, '154,68,30', 0.44);     // crescent shadow under lower lip
+    addGlow(0.50, 0.770, 0.095, 0.028, '158,74,32', 0.30);     // soft double-chin fold shadow
   }
 
+  /* Helper: sculpted chunky square-jawed vinyl Tonie head matching ref_don.jpg:
+     sturdy straight-sided cheeks & strong rounded jawline, pronounced knitted
+     brow ridge, crisp SEAMLESSLY SCULPTED vinyl nose, sculpted mouth/pout mound,
+     and full double-chin cushion sitting cleanly on the white shirt collar. */
+  function makeBossHeadGeo() {
+    const geo = new T.SphereGeometry(1, 72, 52, Math.PI, Math.PI * 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const az = Math.abs(z);
+      const front = Math.max(0, -x);
+
+      // Sturdy, manly, square-jawed Tonie collectible head proportions (exact ref_don.jpg!)
+      y *= 1.13;
+      x *= 0.89;
+      z *= 0.89;
+
+      // Straighten temples & lower jaw into a firm square-rounded portrait silhouette (NOT round baby-face!)
+      const sideBand = Math.exp(-Math.pow((y + 0.04) / 0.58, 2));
+      const rHoriz = Math.hypot(x, z);
+      if (rHoriz > 0.001) {
+        const sq = 1.0 + 0.10 * sideBand * Math.pow(Math.min(1, az / (rHoriz + 0.001)), 2);
+        z *= sq;
+      }
+      if (y < -0.24 && y > -0.84) {
+        const jowl = Math.sin(((y + 0.84) / 0.60) * Math.PI);
+        z *= 1.0 + 0.04 * jowl;
+      }
+
+      // Gently sculpted portrait front plane so nose, brows, eyes & lips project crisply!
+      const faceFlat = Math.exp(-Math.pow(az / 0.64, 2)) * Math.exp(-Math.pow((y - 0.02) / 0.72, 2));
+      x += 0.075 * front * faceFlat;
+
+      // Pronounced sculpted furrowed brow ridge + twin raised glabella frown pads
+      const browY = 0.17 - 0.045 * Math.exp(-Math.pow(az / 0.15, 2));
+      const browD = Math.exp(-Math.pow((y - browY) / 0.085, 2)) * Math.exp(-Math.pow(az / 0.58, 2));
+      x -= 0.135 * front * browD;
+      for (const s of [-1, 1]) {
+        const pad = Math.exp(-Math.pow((y - 0.175) / 0.095, 2)) * Math.exp(-Math.pow((z - s * 0.085) / 0.055, 2));
+        x -= 0.045 * front * pad;
+      }
+      const glabD = Math.exp(-Math.pow((y - 0.165) / 0.095, 2)) * Math.exp(-Math.pow(az / 0.040, 2));
+      x += 0.055 * front * glabD;
+
+      // Smooth compact eye sockets directly beneath the brow ridge
+      for (const s of [-1, 1]) {
+        const dEye = Math.hypot((y - 0.038) / 0.092, (z - s * 0.345) / 0.175);
+        if (dEye < 1.25) {
+          const sock = Math.cos(Math.min(1, dEye / 1.25) * Math.PI * 0.5);
+          x += 0.125 * front * sock * sock;
+        }
+        // Subtle crisp lower-eyelid rim
+        const lidR = Math.exp(-Math.pow((y + 0.048) / 0.032, 2)) * Math.exp(-Math.pow((z - s * 0.345) / 0.145, 2));
+        x -= 0.028 * front * lidR;
+      }
+
+      // CRISP SEAMLESSLY SCULPTED VINYL NOSE (pronounced bridge + defined rounded tip + neat wings!)
+      if (y < 0.15 && y > -0.28 && az < 0.25) {
+        const nt = clamp01((0.11 - y) / 0.29);       // 0 at bridge top, 1 at nose tip
+        const bridgeW = 0.062 + nt * 0.046;
+        const bridgeP = Math.exp(-Math.pow(az / bridgeW, 2)) * Math.sin(Math.pow(nt, 0.70) * Math.PI);
+        x -= 0.225 * front * bridgeP;
+        // Defined compact rounded vinyl nose tip
+        const tipD = Math.hypot((y + 0.175) / 0.066, az / 0.092);
+        if (tipD < 1.15) {
+          const tp = Math.cos(Math.min(1, tipD / 1.15) * Math.PI * 0.5);
+          x -= 0.125 * front * tp * tp;
+          y += 0.018 * front * tp * tp;
+        }
+        // Compact sculpted nostril wings (alae)
+        for (const s of [-1, 1]) {
+          const alaD = Math.hypot((y + 0.195) / 0.046, (z - s * 0.094) / 0.056);
+          if (alaD < 1.15) {
+            const al = Math.cos(Math.min(1, alaD / 1.15) * Math.PI * 0.5);
+            x -= 0.072 * front * al * al;
+          }
+        }
+      }
+      // Crisp undercut shadow tuck directly beneath the nose tip
+      const philD = Math.exp(-Math.pow((y + 0.258) / 0.044, 2)) * Math.exp(-Math.pow(az / 0.11, 2));
+      x += 0.038 * front * philD;
+
+      // Firm, sculpted cheeks framing the nose & pout
+      for (const s of [-1, 1]) {
+        const dChk = Math.hypot((y + 0.21) / 0.27, (z - s * 0.48) / 0.26);
+        if (dChk < 1.25) {
+          const ck = Math.cos(Math.min(1, dChk / 1.25) * Math.PI * 0.5);
+          x -= 0.075 * front * ck * ck;
+        }
+      }
+
+      // Sculpted pout mound + crisp under-lip cleft + generous rounded chin cushion!
+      const mouthD = Math.exp(-Math.pow((y + 0.355) / 0.095, 2)) * Math.exp(-Math.pow(az / 0.23, 2));
+      x -= 0.072 * front * mouthD;
+      const underLip = Math.exp(-Math.pow((y + 0.475) / 0.046, 2)) * Math.exp(-Math.pow(az / 0.19, 2));
+      x += 0.048 * front * underLip;
+      const chinD = Math.exp(-Math.pow((y + 0.655) / 0.22, 2)) * Math.exp(-Math.pow(az / 0.36, 2));
+      x -= 0.125 * front * chinD;
+
+      pos.setXYZ(i, x, y, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /* Helper: sculpted chunky tailored royal-navy suit torso matching the
+     reference vinyl figurine — smooth sloping shoulders, clean boxy-rounded
+     jacket body, subtle front open-V cut for the white shirt & wide red tie. */
+  function makeBossJacketGeo() {
+    const geo = new T.CylinderGeometry(1, 1, 1, 36, 20, false);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const t = y + 0.5;   // 0 at jacket hem, 1 at shoulder top
+
+      // Smooth chunky figurine torso taper: sturdy hips -> slightly broader upper torso -> smooth sloped shoulders
+      let wz = 0.96 + 0.06 * Math.sin(t * Math.PI);
+      let wx = 0.74 + 0.08 * Math.sin(t * Math.PI);
+      if (t > 0.78) {
+        // Smooth rounded shoulder slope into the collar (zero lumpy shoulder pads!)
+        const sh = (t - 0.78) / 0.22;
+        const slope = 1.0 - 0.30 * sh * sh;
+        wz *= slope;
+        wx *= 1.0 - 0.24 * sh * sh;
+      }
+      if (t < 0.14) {
+        // Crisp rounded bottom hem of the suit jacket
+        const hb = (0.14 - t) / 0.14;
+        wz *= 1.0 - 0.04 * hb * hb;
+        wx *= 1.0 - 0.04 * hb * hb;
+      }
+      // Subtle flat front chest plane so shirt V, lapels, tie & flag pin sit cleanly
+      if (x < 0) {
+        const cf = Math.exp(-Math.pow(z / 0.55, 2));
+        wx *= (1.0 - 0.08 * cf);
+        // Gentle open-front groove down the center of the jacket
+        if (Math.abs(z) < 0.34) {
+          const inset = Math.cos((Math.abs(z) / 0.34) * Math.PI * 0.5);
+          x += 0.15 * inset * (0.55 + 0.45 * t);
+        }
+      }
+      pos.setXYZ(i, x * wx, y, z * wz);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /* Helper: tapered sculpted hair-wave ribbon along a 3D CatmullRomCurve3. */
+  function makeHairWave(pts, rX, rY, mat, segs) {
+    const curve = new T.CatmullRomCurve3(pts);
+    const geo = new T.TubeGeometry(curve, segs || 20, 1, 10, false);
+    const pos = geo.attributes.position;
+    const frames = curve.computeFrenetFrames(segs || 20, false);
+    const radialSegs = 10;
+    const tubularSegs = segs || 20;
+    for (let i = 0; i <= tubularSegs; i++) {
+      const u = i / tubularSegs;
+      const taper = Math.sin(Math.pow(u, 0.75) * Math.PI);
+      const scale = 0.24 + 0.76 * Math.pow(Math.max(0, taper), 0.50);
+      const center = curve.getPointAt(u);
+      const N = frames.normals[i], B = frames.binormals[i];
+      for (let j = 0; j <= radialSegs; j++) {
+        const idx = i * (radialSegs + 1) + j;
+        const v = (j / radialSegs) * TAU_;
+        const cs = Math.cos(v), sn = Math.sin(v);
+        const px = center.x + (N.x * cs * rX + B.x * sn * rY) * scale;
+        const py = center.y + (N.y * cs * rX + B.y * sn * rY) * scale;
+        const pz = center.z + (N.z * cs * rX + B.z * sn * rY) * scale;
+        pos.setXYZ(idx, px, py, pz);
+      }
+    }
+    geo.computeVertexNormals();
+    const m = new T.Mesh(geo, mat);
+    m.castShadow = true;
+    return m;
+  }
+
+  /* ================= THE BOSS (3D) =================
+     Collectible vinyl-figurine style 3D Donald Trump matching the reference
+     image: large expressive sculpted head with furrowed golden eyebrows,
+     intense blue eyes, serious downturned frown, lush buttery-blonde sculpted
+     comb-over wave, chunky matte royal-navy suit with crisp lapels, flag pin,
+     wide bright red tie, white cuffs, expressive chunky hands, and sturdy
+     short navy trousers over rounded matte-black shoes.
+     Preserves the full articulated rig contract & hitbox height normalisation. */
   function buildBossModel(z) {
-    const ZT = G.ZT, BP = ZT.BOSS;
+    const ZT = G.ZT;
     const t = ZT.get(z.type);
-    const g = new T.Group();          // transform root — what poseZombie drives
-    const inner = new T.Group();      // the body; normalised to the hit box below
+    const g = new T.Group();
+    const inner = new T.Group();
     g.add(inner);
     const mats = [];
-    // Exposure compensation is calibrated for the ZOMBIE palettes (sickly
-    // greens that need darkening against the dusk light). It shifts the hue
-    // warm by ~12°, which turns the boss's orange skin GOLD and his navy suit
-    // PURPLE — the two things his wardrobe must never be. The Don therefore
-    // gets compensation that pushes saturation and level WITHOUT touching hue.
-    const push = (col, s0, l0, dh) => {
-      const c = new T.Color(col); const hsl = { h: 0, s: 0, l: 0 };
-      c.getHSL(hsl);
-      c.setHSL((hsl.h + (dh || 0) + 1) % 1, Math.min(1, hsl.s * s0), Math.max(0.02, hsl.l * l0));
-      return c.getHex();
+
+    /* Dedicated Soft Studio-Vinyl Lighting Patch for Donald's materials ONLY!
+       Matches ref_don.jpg's sculptural studio softbox lighting: angled upper-right
+       key light carves clean 3D depth across nose bridge, brow furrow, cheeks,
+       lips, chin, and golden hair waves with warm terracotta/honey shadow wrap! */
+    const VINYL_CHUNK = [
+      '{',
+      '  vec3 vN = normalize( normal );',
+      '  vec3 vV = normalize( vViewPosition );',
+      '  vec3 vLkey  = normalize( vec3( 0.56, 0.54, 0.63 ) );',
+      '  vec3 vLfill = normalize( vec3( -0.72, 0.10, 0.68 ) );',
+      '  float vWkey  = clamp( ( dot( vN, vLkey ) + 0.28 ) / 1.28, 0.0, 1.0 );',
+      '  float vWfill = clamp( ( dot( vN, vLfill ) + 0.55 ) / 1.55, 0.0, 1.0 );',
+      '  vec3 vShade = mix( uVShadow, vec3( 1.08, 1.03, 0.99 ), smoothstep( 0.04, 0.94, vWkey ) );',
+      '  vShade += uVFill * ( 0.12 * vWfill );',
+      '  vec3 vH = normalize( vLkey + vV );',
+      '  float vSpec = pow( max( dot( vN, vH ), 0.0 ), uVSpecPow ) * uVSpecStr;',
+      '  float vFres = pow( 1.0 - clamp( dot( vN, vV ), 0.0, 1.0 ), 2.8 ) * uVRimStr;',
+      '  vec3 vLit = diffuseColor.rgb * vShade + vec3( 1.0, 0.97, 0.92 ) * vSpec + uVRimCol * vFres;',
+      '  vec3 vScene = max( outgoingLight - totalEmissiveRadiance, vec3( 0.0 ) );',
+      '  outgoingLight = mix( vScene, vLit, uVMix ) + totalEmissiveRadiance;',
+      '}',
+      '#include <output_fragment>',
+    ].join('\n');
+
+    const std = (opts, vCfg) => {
+      const m = new T.MeshStandardMaterial(opts);
+      const vc = Object.assign({
+        shadow: [0.50, 0.36, 0.28],
+        fill: [0.85, 0.78, 0.72],
+        specPow: 20.0,
+        specStr: 0.075,
+        rimCol: [1.0, 0.90, 0.78],
+        rimStr: 0.06,
+        mix: 0.88,
+      }, vCfg || {});
+      const uSh = new T.Vector3(vc.shadow[0], vc.shadow[1], vc.shadow[2]);
+      const uFi = new T.Vector3(vc.fill[0], vc.fill[1], vc.fill[2]);
+      const uRm = new T.Vector3(vc.rimCol[0], vc.rimCol[1], vc.rimCol[2]);
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uVShadow = { value: uSh };
+        sh.uniforms.uVFill = { value: uFi };
+        sh.uniforms.uVSpecPow = { value: vc.specPow };
+        sh.uniforms.uVSpecStr = { value: vc.specStr };
+        sh.uniforms.uVRimCol = { value: uRm };
+        sh.uniforms.uVRimStr = { value: vc.rimStr };
+        sh.uniforms.uVMix = { value: vc.mix };
+        sh.fragmentShader = [
+          'uniform vec3 uVShadow;',
+          'uniform vec3 uVFill;',
+          'uniform float uVSpecPow;',
+          'uniform float uVSpecStr;',
+          'uniform vec3 uVRimCol;',
+          'uniform float uVRimStr;',
+          'uniform float uVMix;',
+        ].join('\n') + '\n' + sh.fragmentShader;
+        sh.fragmentShader = sh.fragmentShader.replace('#include <output_fragment>', VINYL_CHUNK);
+      };
+      m.customProgramCacheKey = () =>
+        'vinyl_' + vc.shadow.join('_') + '_' + vc.specPow + '_' + vc.specStr + '_' + vc.mix;
+      m.needsUpdate = true;
+      mats.push(m);
+      return m;
     };
-    const M0 = c => { const m = toonZ(c); mats.push(m); return m; };          // straight
-    const M_ = c => { const m = toonZ(push(c, 1.30, 0.92)); mats.push(m); return m; };   // cloth
-    // the SKIN: hotter than the palette already is — a nudge toward orange
-    // (push never shifted hue before; the Don is the one caller who wants
-    // one) plus a saturation shove and a touch more exposure. The caricature
-    // wants a TAN you can see from the back row.
-    const MK = c => { const m = toonZ(push(c, 1.52, 0.84, -0.022)); mats.push(m); return m; };   // skin
-    const MH = c => { const m = toonZ(push(c, 1.75, 0.96)); mats.push(m); return m; };   // hair
 
-    const mSuit = M_(BP.suit.base), mSuitD = M_(BP.suit.dark), mSuitL = M_(BP.suit.light);
-    const mSuitX = M_(BP.suitD.base);
-    const mPants = M_(BP.pants.base), mPantsD = M_(BP.pants.dark);
-    const mSkin = MK(BP.skin.base), mSkinD = MK(BP.skin.dark), mSkinL = MK(BP.skin.light);
-    const mShirt = M_(BP.shirt.base), mTie = M_(BP.tie.base);
-    // hair is authored HERE, not taken from the palette: the palette's light
-    // stop is near-white and the dusk key light bleaches it into a cream
-    // bonnet, where the design wants GOLD
-    const mHair = MH('#dcb43f'), mHairL = MH('#f7dc84'), mHairD = MH('#a9862c');
-    const mHat = M_(BP.hat.base), mHatD = M_(BP.hat.dark);
-    const mShoe = M_(BP.shoes.base), mEye = M_('#f6f2e4'), mPup = M_('#4a3520');
-    const mMouth = M_('#7a3a34'), mDark = M_('#2a1a0c');
+    // ---- Clean Satin-Vinyl Procedural Textures (exact ref_don.jpg studio palette!) ----
+    // 1. Rich sunny butter-yellow-gold vinyl hair (creamy golden sheen, ZERO olive/green!)
+    const hairTex = canvasTex(256, 256, (c, w, h) => {
+      const bg = c.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0.0, '#fce082');
+      bg.addColorStop(0.42, '#f8cc54');
+      bg.addColorStop(0.78, '#eeb63c');
+      bg.addColorStop(1.0, '#dfa02c');
+      c.fillStyle = bg;
+      c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 34; i++) {
+        const y = (i / 34) * h;
+        c.strokeStyle = (i % 2 === 0) ? 'rgba(255,248,208,0.52)' : 'rgba(206,136,24,0.30)';
+        c.lineWidth = 3.0;
+        c.beginPath();
+        c.moveTo(0, y);
+        c.bezierCurveTo(w * 0.35, y + 2.2, w * 0.65, y - 2.2, w, y);
+        c.stroke();
+      }
+    });
+    hairTex.wrapS = hairTex.wrapT = T.RepeatWrapping;
 
-    /* ---------------- THE LAYOUT, MEASURED OFF THE REFERENCE ----------------
-       One table, in sprite px above the ground, taken off the sticker this
-       design is cut from (figure height 580px there, so every value is a
-       FRACTION of him, not a taste):
+    // 2. Vivid cobalt-steel-blue iris eyeball texture (crisp white sclera + catchlight like ref_don.jpg!)
+    const eyeTex = canvasTex(128, 128, (c, w, h) => {
+      c.fillStyle = '#fcfbf8';
+      c.fillRect(0, 0, w, h);
+      const cx = w * 0.5, cy = h * 0.5, ir = w * 0.21;
+      const ig = c.createRadialGradient(cx, cy, ir * 0.20, cx, cy, ir);
+      ig.addColorStop(0.0, '#5a96cf');
+      ig.addColorStop(0.52, '#3468a2');
+      ig.addColorStop(0.84, '#1f4470');
+      ig.addColorStop(1.0, '#122846');
+      c.fillStyle = ig;
+      c.beginPath(); c.arc(cx, cy, ir, 0, TAU_); c.fill();
+      c.fillStyle = '#0c1018';
+      c.beginPath(); c.arc(cx, cy, ir * 0.48, 0, TAU_); c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath(); c.arc(cx - ir * 0.34, cy - ir * 0.28, ir * 0.24, 0, TAU_); c.fill();
+    });
 
-         ankle 8 · knee 34 · HIP 64            → his legs are 27% of him
-         belly centre 118, 48% of his height WIDE — wider than his shoulders
-         chest 162 · shoulder line 168          → and the arms hang PAST the
-         head pivot 170 (NO neck: the jowls land on the collar)   widest point
-         crown 224 · hair crest 240             → the head is 23% of him, half
-                                                  what a walker's reads as
+    // 3. Crisp American flag lapel pin texture
+    const flagTex = canvasTex(128, 84, (c, w, h) => {
+      for (let i = 0; i < 13; i++) {
+        c.fillStyle = (i % 2 === 0) ? '#c41e24' : '#ffffff';
+        c.fillRect(0, (i / 13) * h, w, h / 13 + 1);
+      }
+      c.fillStyle = '#18326a';
+      c.fillRect(0, 0, w * 0.46, h * 0.54);
+      c.fillStyle = '#ffffff';
+      for (let r = 0; r < 4; r++) {
+        for (let k = 0; k < 5; k++) {
+          c.beginPath();
+          c.arc(w * (0.06 + k * 0.085), h * (0.09 + r * 0.125), 2.3, 0, TAU_);
+          c.fill();
+        }
+      }
+    });
 
-       The joke IS the order of those numbers — an egg with a head on top —
-       so every part is placed from this one table. A part that is typed twice
-       is a part that drifts. */
+    // 4. Red cotton twill MAGA cap texture
+    const hatTex = canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#cc1f24';
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(84,10,12,0.28)';
+      c.lineWidth = 2.6;
+      for (let p = 0; p < 6; p++) {
+        const x = (p / 6) * w;
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+      }
+    });
+
+    // ---- Satin-Matte Collectible Vinyl Materials (matched to ref_don.jpg studio colors!) ----
+    const vSuit = { shadow: [0.34, 0.40, 0.58], fill: [0.60, 0.68, 0.90], specPow: 18, specStr: 0.055, rimStr: 0.05 };
+    const vSkin = { shadow: [0.54, 0.28, 0.15], fill: [0.96, 0.72, 0.52], specPow: 24, specStr: 0.085, rimCol: [1.0, 0.86, 0.72], rimStr: 0.05 };
+    const vHair = { shadow: [0.60, 0.36, 0.10], fill: [1.0, 0.86, 0.50], specPow: 20, specStr: 0.10, rimCol: [1.0, 0.94, 0.66], rimStr: 0.07 };
+    const vTie  = { shadow: [0.56, 0.16, 0.14], fill: [1.0, 0.62, 0.58], specPow: 26, specStr: 0.11, rimStr: 0.05 };
+
+    const mSuit = std({ color: 0x22366a, roughness: 0.54, metalness: 0.02 }, vSuit);
+    const mSuitD = std({ color: 0x17264d, roughness: 0.60, metalness: 0.02 }, vSuit);
+    const mSuitLapel = std({ color: 0x28407a, roughness: 0.50, metalness: 0.02 }, vSuit);
+    const mPants = std({ color: 0x203364, roughness: 0.56, metalness: 0.02 }, vSuit);
+    const mShirt = std({ color: 0xfbfaf6, roughness: 0.50, metalness: 0.01 }, { shadow: [0.76, 0.77, 0.80], specStr: 0.04, rimStr: 0.02 });
+    const mTie = std({ color: 0xd92520, roughness: 0.36, metalness: 0.03 }, vTie);
+    const mButton = std({ color: 0x121f40, roughness: 0.34, metalness: 0.10 }, vSuit);
+    const mBelt = std({ color: 0x181a20, roughness: 0.36, metalness: 0.08 }, { shadow: [0.42, 0.42, 0.46], specStr: 0.08 });
+    const mShoe = std({ color: 0x1b1c20, roughness: 0.28, metalness: 0.06 }, { shadow: [0.40, 0.40, 0.44], specPow: 34, specStr: 0.18, rimStr: 0.06 });
+    const mFlag = std({ map: flagTex, color: 0xffffff, roughness: 0.32, metalness: 0.12 }, { shadow: [0.72, 0.72, 0.75], specStr: 0.06 });
+    const mSilver = std({ color: 0xd0d6e0, roughness: 0.28, metalness: 0.50 }, { shadow: [0.66, 0.68, 0.74], specStr: 0.14 });
+
+    // Luminous warm golden-peach vinyl skin & bright sunny butter-gold hair (exact ref_don.jpg!)
+    const faceTex = canvasTex(512, 512, (c, w, h) => drawBossFace(c, w, h, 0));
+    const mHead = std({ map: faceTex, color: 0xffffff, roughness: 0.46, metalness: 0.01 }, vSkin);
+    const mSkin = std({ color: 0xf1ab6d, roughness: 0.46, metalness: 0.01 }, vSkin);
+    const mSkinL = std({ color: 0xf6ba80, roughness: 0.44, metalness: 0.01 }, vSkin);
+    const mSkinD = std({ color: 0xe39554, roughness: 0.50, metalness: 0.01 }, vSkin);
+    const mLip = std({ color: 0xf1ae93, roughness: 0.44, metalness: 0.01 }, { shadow: [0.68, 0.38, 0.28], specPow: 24, specStr: 0.08, rimStr: 0.02 });
+    const mLipIn = std({ color: 0xb26446, roughness: 0.56, metalness: 0.01 }, { shadow: [0.55, 0.30, 0.20], specStr: 0.02, rimStr: 0.0 });
+    const mEyeBall = std({ map: eyeTex, color: 0xffffff, roughness: 0.10, metalness: 0.02 }, { shadow: [0.84, 0.85, 0.88], fill: [0.95, 0.95, 0.98], specPow: 56, specStr: 0.22, rimStr: 0.0 });
+    const mLash = std({ color: 0x1c1410, roughness: 0.55, metalness: 0.0 }, { shadow: [0.35, 0.28, 0.25], specStr: 0.02, rimStr: 0.0 });
+    const mBrow = std({ color: 0xf6ca4c, roughness: 0.44, metalness: 0.02 }, vHair);
+    const mHair = std({ map: hairTex, color: 0xfff2c2, roughness: 0.42, metalness: 0.02 }, vHair);
+    const mHairL = std({ map: hairTex, color: 0xfff7d4, roughness: 0.38, metalness: 0.02 }, vHair);
+    const mHairD = std({ map: hairTex, color: 0xf2c254, roughness: 0.48, metalness: 0.02 }, vHair);
+    const mHat = std({ map: hatTex, color: 0xffffff, roughness: 0.52, metalness: 0.02 }, vTie);
+    const mHatD = std({ color: 0xa4161a, roughness: 0.58, metalness: 0.02 }, vTie);
+
+    /* ---------------- FIGURINE LAYOUT (sprite px, total ~248px) ----------------
+       Collectible Tonie-figurine silhouette:
+         shoes 0..16 · sturdy navy legs 16..56 · chunky royal-navy suit 52..136 ·
+         NO visible neck · big broad sculpted head 130..234 · lush butter-gold wave */
     const LY = {
-      hip: 64, knee: 34, ankle: 8,
-      pelvis: 86, belly: 118, chest: 162, shoulder: 168, collar: 170,
-      head: 170, crown: 224, crest: 240,
-      armHalf: 56,               // the arms hang outside the belly's widest point
-      shoulderZ: 40,
+      ankle: 16, knee: 36, hip: 56,
+      waist: 64, belly: 92, chest: 118, shoulder: 129, collar: 135,
+      head: 130, crown: 232, crest: 248,
+      legHalf: 18.5,
+      armHalf: 42.2,
     };
     const hipY = PX(LY.hip);
-    const shoulderZ = PX(LY.shoulderZ);
-    const TY = v => PX(v) - hipY;        // "px above the ground" → torso-local y
+    const THIGH = LY.hip - LY.knee;    // 20
+    const SHIN = LY.knee - LY.ankle;   // 20
+    const ANKLE = LY.ankle;            // 16
+    const TY = v => PX(v) - hipY;
 
-    /* ---------------- legs: short, wide, and mostly trouser ----------------
-       Two cylinders and a flared hem. Anything longer than a third of him
-       stops reading as the reference's stubby base and starts reading as a
-       man standing on stilts. */
-    const mkLeg = (side, back) => {
+    /* ---------------- SHORT STURDY NAVY TROUSERS & CHUNKY ROUNDED BLACK SHOES ---------------- */
+    const mkLeg = (side) => {
       const grp = new T.Group();
-      grp.position.set(side * PX(17), hipY, 0);
-      const mat = back ? mPantsD : mPants;
-      grp.add(mesh(GEO.cylHi, mat, PX(17), PX(30), PX(17), 0, -PX(15), 0));                           // thigh
-      grp.add(mesh(GEO.sphere, mat, PX(18), PX(12), PX(18), 0, -PX(30), 0));                          // the trouser hem, flared
-      grp.add(mesh(GEO.cylHi, mat, PX(13), PX(22), PX(13), 0, -PX(42), 0));                           // calf
-      grp.add(mesh(GEO.sphere, back ? mDark : mShoe, PX(12), PX(6.5), PX(16), -PX(3), -PX(58), 0));   // small shoe, toe forward
-      return grp;
+      grp.position.set(0, hipY, side * PX(LY.legHalf));
+
+      grp.add(mesh(GEO.sphere, mPants, PX(17.5), PX(12), PX(17.5), 0, -PX(2), 0));
+      grp.add(mesh(GEO.cylHi, mPants, PX(16.8), PX(THIGH + 2), PX(16.8), 0, -PX(THIGH * 0.5), 0));
+
+      const knee = new T.Group();
+      knee.position.set(0, -PX(THIGH), 0);
+      knee.add(mesh(GEO.sphere, mPants, PX(16.4), PX(9), PX(16.4), 0, 0, 0));
+      const shinMesh = new T.Mesh(new T.CylinderGeometry(PX(16.2), PX(15.2), PX(SHIN + 1), 20), mPants);
+      shinMesh.position.set(0, -PX(SHIN * 0.45), 0);
+      shinMesh.castShadow = true;
+      knee.add(shinMesh);
+      // Clean vinyl trouser hem lip over the shoe
+      const hem = mesh(GEO.torusHi, mSuitD, PX(15.2), PX(15.2), PX(3.4), 0, -PX(SHIN - 2.5), 0);
+      hem.rotation.x = Math.PI / 2;
+      knee.add(hem);
+
+      const foot = new T.Group();
+      foot.position.set(0, -PX(SHIN), 0);
+      // Chunky smooth rounded matte-black vinyl shoes (bottom cleanly at -PX(ANKLE))
+      foot.add(mesh(GEO.sphereHi, mShoe, PX(15.0), PX(8.8), PX(14.0), -PX(1.5), -PX(7.4), 0));
+      foot.add(mesh(GEO.sphereHi, mShoe, PX(13.0), PX(7.2), PX(12.2), -PX(12.5), -PX(8.8), 0));
+      foot.add(mesh(GEO.cylHi, mShoe, PX(15.2), PX(4.0), PX(13.6), -PX(5.5), -PX(14.0), 0));
+      knee.add(foot);
+      grp.add(knee);
+      return { grp, knee, foot };
     };
-    const legL = mkLeg(1, false), legR = mkLeg(-1, true);
+    const legLc = mkLeg(1), legRc = mkLeg(-1);
+    const legL = legLc.grp, legR = legRc.grp;
     inner.add(legL); inner.add(legR);
 
-    /* ---------------- torso: the barrel ----------------
-       Belly forward, shoulders square and wide, an open jacket with a shirt
-       wedge and a tie that is far too long — the whole silhouette is the
-       joke, so it has to read from the far lane. */
-    const torso = new T.Group(); torso.position.set(0, hipY, 0);
-    // hips — deliberately NARROW next to what is about to sit on them
-    torso.add(mesh(GEO.sphere, mPants, PX(40), PX(26), PX(46), 0, TY(LY.pelvis), 0));
-    // THE BELLY: an egg wider than his shoulders. This is the silhouette; if
-    // the belly loses to the chest the whole caricature collapses back into a
-    // barrel-shaped generic boss (which is what the old build read as).
-    torso.add(mesh(GEO.sphereHi, mSuit, PX(47), PX(50), PX(58), -PX(2), TY(LY.belly), 0));
-    // the jacket hem riding up over the waistband, and the shadow under the gut
-    torso.add(mesh(GEO.sphere, mSuitX, PX(45), PX(9), PX(56), -PX(2), TY(74), 0));
-    // chest + sloping shoulders — narrower than the gut, never wider, and
-    // deliberately NARROWER THAN THE JOWLS at the head's own height so the
-    // skull can turn and bob without the chest cutting through it
-    torso.add(mesh(GEO.sphere, mSuit, PX(40), PX(30), PX(42), 0, TY(LY.chest - 4), 0));
-    for (const s of [-1, 1]) {
-      torso.add(mesh(GEO.sphere, mSuit, PX(19), PX(15), PX(19), -PX(2), TY(LY.shoulder - 5), s * shoulderZ));
-    }
-    // collar: mostly buried behind the jowls, which is the point
-    const collar = mesh(GEO.torusHi, mShirt, PX(19), PX(19), PX(8), -PX(1), TY(LY.collar), 0);
-    collar.rotation.x = Math.PI / 2; torso.add(collar);
+    /* ---------------- CHUNKY ROYAL-NAVY SUIT TORSO ---------------- */
+    const torso = new T.Group();
+    torso.position.set(0, hipY, 0);
 
-    /* ---------------- arms: all shoulder, tiny hands ---------------- */
-    /* Thick, short, and pinned to the outside of the gut (armHalf 56 is the
-       belly's own half-width 58, minus a hair of overlap so the sleeve reads
-       as PRESSED against him). The deltoid reaches back in toward the chest,
-       or the arm floats beside the body like a separate sausage. */
-    const mkArm = (side, back) => {
+    // Solid navy trouser pelvis + black belt peeking under the open front
+    torso.add(mesh(GEO.sphere, mPants, PX(28), PX(16), PX(38), 0, TY(LY.hip + 4), 0));
+    const beltMesh = new T.Mesh(new T.CylinderGeometry(PX(29.5), PX(29.8), PX(6.0), 28), mBelt);
+    beltMesh.scale.set(0.84, 1, 1.18);
+    beltMesh.position.set(-PX(2.0), TY(LY.waist), 0);
+    torso.add(beltMesh);
+
+    // Smooth sculpted chunky vinyl royal-navy suit jacket (hem at y=58, top at y=138)
+    const jacketH = 82;
+    const jacketGeo = makeBossJacketGeo();
+    const jacket = new T.Mesh(jacketGeo, mSuit);
+    jacket.scale.set(PX(39), PX(jacketH), PX(44));
+    jacket.position.set(0, TY(57 + jacketH * 0.5), 0);
+    jacket.castShadow = true;
+    torso.add(jacket);
+
+    // Crisp bright white dress shirt V-front (cleanly filling the open jacket center)
+    const shirtShape = new T.Shape();
+    shirtShape.moveTo(-PX(14.5), PX(0));
+    shirtShape.lineTo(PX(14.5), PX(0));
+    shirtShape.lineTo(PX(18.5), PX(68));
+    shirtShape.lineTo(-PX(18.5), PX(68));
+    shirtShape.closePath();
+    const shirtGeo = new T.ExtrudeGeometry(shirtShape, { depth: PX(2.4), bevelEnabled: false });
+    const shirtFront = new T.Mesh(shirtGeo, mShirt);
+    shirtFront.rotation.y = -Math.PI / 2;
+    shirtFront.position.set(-PX(25.2), TY(66), 0);
+    torso.add(shirtFront);
+
+    // Crisp 3D Sculpted Royal-Navy Suit Lapels + Jacket Front Edges (framing the white shirt cleanly!)
+    for (const s of [-1, 1]) {
+      // Lower jacket front side panel (vertical clean open cut right to the belt!)
+      const frontEdge = new T.Shape();
+      frontEdge.moveTo(0, 0);
+      frontEdge.lineTo(s * PX(22), 0);
+      frontEdge.lineTo(s * PX(24), PX(74));
+      frontEdge.lineTo(s * PX(16), PX(76));
+      frontEdge.lineTo(s * PX(19), PX(60));   // crisp classic lapel notch
+      frontEdge.lineTo(s * PX(22), PX(57));   // lapel peak
+      frontEdge.lineTo(s * PX(10), PX(26));   // jacket V-taper down to waist
+      frontEdge.lineTo(s * PX(10), 0);
+      frontEdge.closePath();
+      const feGeo = new T.ExtrudeGeometry(frontEdge, { depth: PX(3.6), bevelEnabled: true, bevelSize: PX(0.8), bevelThickness: PX(0.8), bevelSegments: 2 });
+      const fe = new T.Mesh(feGeo, mSuitLapel);
+      fe.rotation.y = -Math.PI / 2;
+      fe.position.set(-PX(25.6), TY(60), s * PX(2.4));
+      fe.castShadow = true;
+      torso.add(fe);
+
+      // Subtle sculpted lapel crease line (dark navy accent)
+      const crease = mesh(GEO.box, mSuitD, PX(1.6), PX(44), PX(1.4), -PX(29.4), TY(104), s * PX(16.8));
+      crease.rotation.x = s * -0.18;
+      torso.add(crease);
+
+      // Rectangular sculpted hip pocket flap (just like reference figurine!)
+      const flap = mesh(GEO.box, mSuitD, PX(2.2), PX(11.0), PX(16.0), -PX(25.0), TY(76), s * PX(26.5));
+      flap.rotation.y = s * 0.45;
+      torso.add(flap);
+      const flapIn = mesh(GEO.box, mSuit, PX(2.4), PX(8.6), PX(13.8), -PX(25.1), TY(75.5), s * PX(26.5));
+      flapIn.rotation.y = s * 0.45;
+      torso.add(flapIn);
+    }
+
+    // Crisp White Spread Dress-Shirt Collar right under the chin
+    for (const s of [-1, 1]) {
+      const wing = mesh(GEO.box, mShirt, PX(3.8), PX(11.0), PX(16.0), -PX(21.5), TY(LY.collar - 3.5), s * PX(9.5));
+      wing.rotation.y = s * 0.36;
+      wing.rotation.x = s * 0.42;
+      torso.add(wing);
+    }
+
+    // Two Clean Navy Jacket Buttons on his right front edge (-z)
+    for (const by of [88, 74]) {
+      const btn = mesh(GEO.cylHi, mButton, PX(2.6), PX(1.6), PX(2.6), -PX(29.8), TY(by), -PX(15.5));
+      btn.rotation.z = Math.PI / 2;
+      torso.add(btn);
+    }
+
+    // Crisp American Flag Lapel Pin on his LEFT lapel (+z, exact placement from ref!)
+    const pinGroup = new T.Group();
+    pinGroup.position.set(-PX(30.2), TY(118.5), PX(21.8));
+    pinGroup.rotation.y = -Math.PI / 2 + 0.12;
+    pinGroup.rotation.z = 0.14;
+    pinGroup.add(mesh(GEO.box, mSilver, PX(8.4), PX(5.8), PX(1.4), 0, 0, 0));
+    pinGroup.add(mesh(GEO.box, mFlag, PX(7.2), PX(4.8), PX(1.7), 0, 0, PX(0.2)));
+    torso.add(pinGroup);
+
+    // ---- WIDE, BOLD BRIGHT-RED VINYL TIE (hanging cleanly down the white shirt to the belt!) ----
+    const tieGroup = new T.Group();
+    tieGroup.position.set(-PX(25.2), TY(LY.collar - 3.5), 0);
+    // Clean sculpted chunky Windsor knot
+    const knot = new T.Mesh(new T.CylinderGeometry(PX(6.2), PX(4.2), PX(9.5), 14), mTie);
+    knot.scale.set(0.62, 1, 1.12);
+    knot.position.set(-PX(2.8), -PX(4.8), 0);
+    knot.castShadow = true;
+    tieGroup.add(knot);
+    tieGroup.add(mesh(GEO.sphere, mTie, PX(3.6), PX(2.4), PX(6.4), -PX(2.6), -PX(0.6), 0));
+    // Wide straight red tie blade ending in a crisp diamond point right at the hem!
+    const tieShape = new T.Shape();
+    tieShape.moveTo(-PX(3.8), PX(0));
+    tieShape.lineTo(PX(3.8), PX(0));
+    tieShape.lineTo(PX(9.2), -PX(48));
+    tieShape.lineTo(0, -PX(60));
+    tieShape.lineTo(-PX(9.2), -PX(48));
+    tieShape.closePath();
+    const tieGeo = new T.ExtrudeGeometry(tieShape, { depth: PX(3.4), bevelEnabled: true, bevelSize: PX(0.9), bevelThickness: PX(0.9), bevelSegments: 2 });
+    const tieBlade = new T.Mesh(tieGeo, mTie);
+    tieBlade.rotation.y = -Math.PI / 2;
+    tieBlade.position.set(-PX(2.4), -PX(9.0), 0);
+    tieBlade.castShadow = true;
+    tieGroup.add(tieBlade);
+    torso.add(tieGroup);
+
+    /* ---------------- CHUNKY VINYL SUIT ARMS & EXPRESSIVE COLLECTIBLE HANDS ---------------- */
+    const mkArm = (side) => {
       const grp = new T.Group();
-      grp.position.set(-PX(2), TY(LY.shoulder), side * PX(LY.armHalf));
-      grp.rotation.x = side * 0.05;
-      const mat = back ? mSuitD : mSuit;
-      const matS = back ? mSkinD : mSkin;
-      grp.add(mesh(GEO.sphere, mat, PX(20), PX(18), PX(20), 0, 0, -side * PX(12)));   // deltoid, into the chest
-      grp.add(mesh(GEO.cylHi, mat, PX(15), PX(46), PX(15), 0, -PX(24), 0));          // sleeve
-      grp.add(mesh(GEO.sphereLo, mat, PX(14), PX(12), PX(14), 0, -PX(48), 0));       // elbow
-      grp.add(mesh(GEO.sphere, matS, PX(13), PX(11), PX(13), 0, -PX(50), 0));        // cuff
-      grp.add(mesh(GEO.cylHi, matS, PX(12), PX(30), PX(12), 0, -PX(66), 0));         // bare forearm
-      grp.add(mesh(GEO.sphere, matS, PX(13), PX(12), PX(14), 0, -PX(86), 0));        // the hand. yes, that one.
-      for (let i = 0; i < 3; i++) {
-        grp.add(mesh(GEO.sphere, matS, PX(3.4), PX(4.6), PX(3.6), -PX(5.5), -PX(96), (i - 1) * PX(6)));
+      grp.position.set(-PX(1), TY(LY.shoulder - 3), side * PX(LY.armHalf));
+      grp.rotation.order = 'YXZ';
+
+      // Smooth blended shoulder sleeve (zero seam notch with sloping jacket shoulder!)
+      grp.add(mesh(GEO.sphere, mSuit, PX(14.5), PX(14.0), PX(14.8), 0, -PX(0.5), -side * PX(5.2)));
+      const upSleeve = new T.Mesh(new T.CylinderGeometry(PX(12.2), PX(11.4), PX(27), 20), mSuit);
+      upSleeve.position.set(0, -PX(14.5), 0);
+      upSleeve.castShadow = true;
+      grp.add(upSleeve);
+
+      const elbow = new T.Group();
+      elbow.position.set(0, -PX(27), 0);
+      elbow.add(mesh(GEO.sphere, mSuit, PX(11.2), PX(10.8), PX(11.2), 0, 0, 0));
+
+      const loSleeve = new T.Mesh(new T.CylinderGeometry(PX(11.0), PX(10.0), PX(24), 20), mSuit);
+      loSleeve.position.set(0, -PX(12), 0);
+      loSleeve.castShadow = true;
+      elbow.add(loSleeve);
+      // Clean thin crisp white dress-shirt cuff peeking at the wrist
+      const cuff = new T.Mesh(new T.CylinderGeometry(PX(8.8), PX(8.6), PX(4.2), 18), mShirt);
+      cuff.position.set(0, -PX(24.2), 0);
+      elbow.add(cuff);
+
+      // Plump, expressive sculpted vinyl hand (chunky fingers & thumb, great for thumbs-up & YMCA fists!)
+      const hand = new T.Group();
+      hand.position.set(0, -PX(26.5), 0);
+      hand.add(mesh(GEO.sphere, mSkin, PX(6.8), PX(5.6), PX(6.2), 0, -PX(1.6), 0));
+      hand.add(mesh(GEO.sphere, mSkin, PX(7.8), PX(7.8), PX(6.4), -PX(0.6), -PX(7.2), 0));     // plump palm
+
+      // Chunky articulated thumb (great for his signature thumbs-up & YMCA loose fists!)
+      const thumb = new T.Group();
+      thumb.position.set(-PX(5.6), -PX(6.0), -side * PX(2.0));
+      const thSeg = mesh(GEO.capsule, mSkinL, PX(2.9), PX(5.4), PX(2.9), -PX(1.0), -PX(4.0), 0);
+      thSeg.rotation.z = -0.35;
+      thumb.add(thSeg);
+      hand.add(thumb);
+
+      // Chunky articulated index finger
+      const index = new T.Group();
+      index.position.set(-PX(3.6), -PX(11.2), -side * PX(0.6));
+      index.add(mesh(GEO.capsule, mSkinL, PX(2.3), PX(5.4), PX(2.3), 0, -PX(3.6), 0));
+      hand.add(index);
+
+      // Chunky middle, ring & pinky fingers
+      const fingers = new T.Group();
+      fingers.position.set(PX(0.5), -PX(11.2), 0);
+      const fSpecs = [
+        { x: -1.4, len: 5.6, r: 2.3 },
+        { x: 1.6,  len: 5.0, r: 2.1 },
+        { x: 4.2,  len: 4.0, r: 1.9 },
+      ];
+      for (const fs of fSpecs) {
+        fingers.add(mesh(GEO.capsule, mSkin, PX(fs.r), PX(fs.len), PX(fs.r), PX(fs.x), -PX(fs.len * 0.62), 0));
       }
-      return grp;
+      hand.add(fingers);
+
+      elbow.add(hand);
+      grp.add(elbow);
+      return { grp, elbow, hand, rig: { thumb, index, fingers, side } };
     };
-    const armL = mkArm(1, false), armR = mkArm(-1, true);
+    const armLc = mkArm(1), armRc = mkArm(-1);
+    const armL = armLc.grp, armR = armRc.grp;
     torso.add(armL); torso.add(armR);
 
-    /* ---------------- head --------------
-       Face features are pushed WELL forward of the skull centre and up out of
-       the jaw: from a high, near-side game camera any detail that sits flush
-       on the cranium is erased by the skull's own shading. The muzzle block
-       is what the eyes and mouth sit on, so they get a plane of their own. */
-    /* A SMALL head — 23% of him, where a walker's is 33% — with NO neck: the
-       jowls land straight on the collar and the double chin hangs over it.
-       Everything is authored at 1× (the old build scaled a walker-ish skull
-       by 1.25, which is what made him read as tall instead of fat). */
-    const head = new T.Group(); head.position.set(0, TY(LY.head), 0);
-    head.add(mesh(GEO.sphere, mSkinD, PX(38), PX(16), PX(40), -PX(2), PX(4), 0));       // the double chin, ON the collar
-    head.add(mesh(GEO.sphereHi, mSkin, PX(31), PX(24), PX(33), -PX(2), PX(14), 0));     // jowls — wider than the skull
-    head.add(mesh(GEO.sphereHi, mSkin, PX(26), PX(25), PX(27), 0, PX(32), 0));          // cranium
-    head.add(mesh(GEO.sphere, mSkin, PX(20), PX(15), PX(22), -PX(11), PX(20), 0));      // muzzle plane
-    head.add(mesh(GEO.sphere, mSkinD, PX(16), PX(4.0), PX(22), -PX(9), PX(44), 0));     // brow ridge (a fold, not a bar)
-    head.add(mesh(GEO.sphere, mSkin, PX(10.5), PX(9.5), PX(10.5), -PX(36), PX(26), 0)); // nose, proud of the decal
-    head.add(mesh(GEO.sphere, mSkinL, PX(8), PX(7), PX(8), -PX(40), PX(23), 0));        // nose tip
-    head.add(mesh(GEO.sphereLo, mMouth, PX(7), PX(2.6), PX(9), -PX(31), PX(13), 0));    // pursed mouth
-    head.add(mesh(GEO.sphere, mSkinD, PX(7.5), PX(3.4), PX(9), -PX(26), PX(6), 0));     // chin
-    // ears only: the EYES belong to the decal. Carved eyeballs and painted eyes
-    // sat a few px apart and read as a second pair of dark holes.
+    /* ---------------- BIG EXPRESSIVE SCULPTED VINYL HEAD ----------------
+       No visible neck: plump double chin rests directly onto the white shirt
+       collar and red Windsor knot, just like the reference figurine! */
+    const head = new T.Group();
+    head.position.set(0, TY(LY.head), 0);
+
+    // Subtle double-chin blend (matching skin tone so chin flows cleanly onto the white shirt collar)
+    head.add(mesh(GEO.sphere, mSkin, PX(25), PX(9.5), PX(29), -PX(3.5), PX(8.5), 0));
+
+    // Main broad, square-jawed sculpted Tonie head!
+    const headGeo = makeBossHeadGeo();
+    const skull = new T.Mesh(headGeo, mHead);
+    const HR = PX(43.2);
+    skull.scale.setScalar(HR);
+    skull.position.set(0, PX(48.6), 0);
+    skull.castShadow = true;
+    head.add(skull);
+
+    // Crisp, seamlessly-shaded sculpted Tonie vinyl nose (same vSkin studio shader -> zero tonal seam,
+    // catches crisp studio bridge highlight & warm side/underside shadow just like ref_don.jpg!)
+    const noseGrp = new T.Group();
+    const nBridge = new T.Mesh(new T.CylinderGeometry(PX(2.8), PX(4.6), PX(15.5), 16), mSkin);
+    nBridge.position.set(-PX(40.2), PX(45.8), 0);
+    nBridge.rotation.z = -0.22;
+    nBridge.scale.set(0.95, 1, 0.88);
+    noseGrp.add(nBridge);
+    // Compact rounded vinyl nose tip protruding cleanly in front of the bridge
+    noseGrp.add(mesh(GEO.sphereHi, mSkinL, PX(4.6), PX(3.6), PX(4.6), -PX(43.4), PX(39.4), 0));
+    // Neat sculpted nostril wings & subtle dark nostril recesses tucked cleanly underneath
     for (const s of [-1, 1]) {
-      head.add(mesh(GEO.sphereLo, mSkin, PX(7), PX(8), PX(6), PX(3), PX(30), s * PX(28)));             // ear
+      noseGrp.add(mesh(GEO.sphere, mSkin, PX(3.2), PX(2.5), PX(3.2), -PX(40.8), PX(38.6), s * PX(4.1)));
+      noseGrp.add(mesh(GEO.sphereLo, mLipIn, PX(1.1), PX(0.75), PX(1.3), -PX(42.0), PX(37.1), s * PX(2.7)));
+    }
+    head.add(noseGrp);
+
+    // Tight, intense cobalt-blue eyes cleanly proud of the socket right beneath straight golden brows!
+    const eyelids = [];
+    for (const s of [-1, 1]) {
+      const eyeG = new T.Group();
+      eyeG.position.set(-PX(36.0), PX(50.6), s * PX(14.8));
+      const eb = new T.Mesh(new T.SphereGeometry(PX(5.7), 22, 16, Math.PI, Math.PI * 2), mEyeBall);
+      eb.rotation.y = s * -0.05;
+      eyeG.add(eb);
+
+      // Crisp straight dark upper eyelash line cutting sharply across the upper ~28% of the blue iris!
+      const lash = new T.Mesh(new T.SphereGeometry(PX(5.88), 20, 8, Math.PI * 0.64, Math.PI * 0.72, Math.PI * 0.35, Math.PI * 0.14), mLash);
+      lash.rotation.z = -0.08;
+      lash.rotation.x = s * 0.12;
+      eyeG.add(lash);
+
+      // Firm, straight upper eyelid hugging right over the dark lash line (confident focused squint!)
+      const uLid = new T.Mesh(new T.SphereGeometry(PX(6.02), 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.44), mSkinL);
+      uLid.rotation.z = -0.10;
+      uLid.rotation.x = s * 0.11;
+      eyeG.add(uLid);
+      eyelids.push(uLid);
+
+      // Subtle clean lower eyelid rim framing the bottom of the blue iris
+      const lLid = new T.Mesh(new T.SphereGeometry(PX(5.90), 20, 8, 0, Math.PI * 2, Math.PI * 0.66, Math.PI * 0.34), mSkinL);
+      lLid.rotation.z = 0.04;
+      eyeG.add(lLid);
+      head.add(eyeG);
+
+      // STRAIGHTER, LOWER, SCULPTED BUTTER-GOLD EYEBROWS hugging right above the eyes (exact ref_don.jpg!)
+      const brow = makeHairWave([
+        new T.Vector3(-PX(41.2), PX(54.2), s * PX(3.6)),    // low knitted inner point above nose bridge
+        new T.Vector3(-PX(41.2), PX(56.2), s * PX(13.6)),   // firm sculpted golden straight-arch bar
+        new T.Vector3(-PX(35.4), PX(55.4), s * PX(24.0)),   // crisp tapered outer brow tip
+      ], PX(2.4), PX(2.9), mBrow, 16);
+      head.add(brow);
     }
 
-    /* ---------------- the FRONT ----------------
-       A carved face and a carved shirt DO NOT SURVIVE THIS CAMERA. Every
-       authored chest piece (shirt box, lapels, tie, collar) was modelled
-       INSIDE the chest taper and the belly sphere, and the facial features sat
-       flush on the skull — so at gameplay size the boss rendered as a
-       featureless blue column under an orange dome. (Measured: zero readable
-       tie, zero readable mouth, two eye dots.)
+    // SIGNATURE COMPACT, CLOSED, SERIOUS SOFT-PEACH POUT cleanly proud of the front face (exact ref_don.jpg!)
+    const upperLip = makeHairWave([
+      new T.Vector3(-PX(37.6), PX(29.8), -PX(9.4)),    // subtly downturned right corner
+      new T.Vector3(-PX(41.0), PX(32.8), -PX(3.1)),
+      new T.Vector3(-PX(41.8), PX(33.2), 0),           // delicate Cupid's bow center
+      new T.Vector3(-PX(41.0), PX(32.8), PX(3.1)),
+      new T.Vector3(-PX(37.6), PX(29.8), PX(9.4)),     // subtly downturned left corner
+    ], PX(1.75), PX(1.90), mLip, 16);
+    head.add(upperLip);
+    const lowerLip = makeHairWave([
+      new T.Vector3(-PX(37.6), PX(29.0), -PX(8.2)),
+      new T.Vector3(-PX(41.0), PX(31.0), -PX(2.8)),
+      new T.Vector3(-PX(41.9), PX(31.2), 0),           // soft sculpted lower lip cushion
+      new T.Vector3(-PX(41.0), PX(31.0), PX(2.8)),
+      new T.Vector3(-PX(37.6), PX(29.0), PX(8.2)),
+    ], PX(2.05), PX(2.15), mLip, 16);
+    head.add(lowerLip);
+    // Crisp, thin closed lip-parting line cleanly visible between upper & lower lip
+    const lipLine = makeHairWave([
+      new T.Vector3(-PX(38.2), PX(29.4), -PX(9.0)),
+      new T.Vector3(-PX(41.6), PX(32.0), -PX(2.9)),
+      new T.Vector3(-PX(42.6), PX(32.2), 0),
+      new T.Vector3(-PX(41.6), PX(32.0), PX(2.9)),
+      new T.Vector3(-PX(38.2), PX(29.4), PX(9.0)),
+    ], PX(0.42), PX(0.42), mLipIn, 14);
+    head.add(lipLine);
 
-       The front is therefore a DECAL: a camera-facing plane standing proud of
-       the volume it dresses. A plane cannot be swallowed by the body it is
-       attached to, and the drawn outline is what makes the shape read at 1x.
-       The geometry stays for the silhouette; the plane carries the identity. */
-    const faceTex = canvasTex(256, 288, (c, w, h) => drawBossFace(c, w, h, 0));
-    faceTex.center.set(0.5, 0.5);
-    const facePlate = new T.Mesh(new T.PlaneGeometry(PX(52), PX(62)),
-      new T.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false }));
-    /* PROUD of the jowls. The jowl sphere is PX(31) wide and reaches x=−PX(33),
-       i.e. exactly where this plate used to sit — so the head's own volume ate
-       the face and the Don rendered eyeless. Pushing the plate to −PX(38) puts
-       it in front of every part of the skull and behind the nose (which is at
-       −PX(36)..−PX(44), and is meant to overlap it). */
-    facePlate.position.set(-PX(38), PX(30), 0);
-    facePlate.rotation.y = -Math.PI / 2;
-    facePlate.castShadow = false;
-    head.add(facePlate);
+    // Clean sculpted ears visibly framing the cheeks right below the golden side sweeps (exact ref_don.jpg!)
+    for (const s of [-1, 1]) {
+      const ear = new T.Group();
+      ear.position.set(PX(3.0), PX(42.5), s * PX(40.2));
+      ear.rotation.y = s * -0.14;
+      ear.add(mesh(GEO.sphere, mSkin, PX(6.8), PX(11.4), PX(4.2), 0, 0, 0));
+      ear.add(mesh(GEO.sphereLo, mSkinD, PX(3.6), PX(6.8), PX(2.2), -PX(0.9), -PX(0.4), s * PX(1.8)));
+      ear.add(mesh(GEO.sphereLo, mSkin, PX(4.2), PX(4.4), PX(3.0), -PX(1.1), -PX(8.6), 0));
+      head.add(ear);
+    }
 
-    /* ---------------- the rug (phase 2) ---------------- */
-    /* ---------------- the rug: a POMPADOUR ----------------
-       The signature is a swept-back quiff that RISES off the forehead with
-       volume over the crown — so the hair is TWO pieces: a flat mass for the
-       cap to sit on, and the tall front lift, which the cap hides. (A cap
-       squashes a quiff; it does not intersect it. Leaving the lift standing
-       under the cap is exactly what made the hat look like it was bleeding
-       into his skull.) */
+    /* ---------------- LUSH SCULPTED BUTTER-GOLD VINYL HAIR ("RUG") ----------------
+       Matches ref_don.jpg: plush, tall, rounded sunny butter-gold sweeping wave
+       sitting snug and low across the forehead with smooth diagonal comb waves
+       sweeping from viewer's left (-z) UP & ACROSS to a thick rounded curl on
+       viewer's right (+z), plus sleek sculpted side sweeps hugging both temples! */
     const rug = new T.Group();
-    rug.add(mesh(GEO.sphere, mHair, PX(29), PX(14), PX(30), -PX(1), PX(46), 0));         // the crown mass
-    rug.add(mesh(GEO.sphere, mHair, PX(15), PX(9), PX(17), PX(16), PX(40), 0));          // swept over the occiput
-    for (const s of [-1, 1]) {
-      rug.add(mesh(GEO.sphere, mHair, PX(11), PX(7), PX(9), -PX(6), PX(39), s * PX(23)));  // tight at the temples
+
+    // Lush back + side vinyl hair crown hugging the broad head seamlessly down to the ears
+    const backHairGeo = new T.SphereGeometry(1, 44, 30);
+    const bhPos = backHairGeo.attributes.position;
+    for (let i = 0; i < bhPos.count; i++) {
+      let x = bhPos.getX(i), y = bhPos.getY(i), z = bhPos.getZ(i);
+      if (x < -0.20 && y < 0.34) x = -0.20;
+      const groove = 1.0 + 0.016 * Math.sin(Math.atan2(z, x) * 16 + y * 5);
+      const nape = y < -0.2 ? (1.0 - 0.14 * Math.min(1, (-0.2 - y) / 0.8)) : 1.0;
+      bhPos.setXYZ(i, x * PX(43.0) * groove * nape, y * PX(40.5), z * PX(44.2) * groove * nape);
     }
+    backHairGeo.computeVertexNormals();
+    const backHair = new T.Mesh(backHairGeo, mHair);
+    backHair.position.set(PX(4.8), PX(58.0), 0);
+    backHair.castShadow = true;
+    rug.add(backHair);
+
+    // Sleek sculpted golden temple/side sweeps framing BOTH sides of his face down to mid-ear
+    for (const s of [-1, 1]) {
+      rug.add(makeHairWave([
+        new T.Vector3(-PX(23), PX(76), s * PX(34.5)),
+        new T.Vector3(-PX(14), PX(64), s * PX(40.2)),
+        new T.Vector3(-PX(7),  PX(53), s * PX(40.4)),
+        new T.Vector3(PX(2),   PX(44), s * PX(38.8)),
+      ], PX(6.8), PX(7.8), mHair, 18));
+      rug.add(makeHairWave([
+        new T.Vector3(-PX(12), PX(75), s * PX(37.4)),
+        new T.Vector3(-PX(3),  PX(61), s * PX(41.6)),
+        new T.Vector3(PX(6),   PX(48), s * PX(40.4)),
+      ], PX(6.0), PX(7.2), mHairD, 14));
+    }
+
+    // THE QUIFF: Lush, smooth, tall rounded sunny butter-gold pompadour wave (exact ref_don.jpg!)
     const quiff = new T.Group();
-    quiff.add(mesh(GEO.sphere, mHair, PX(21), PX(23), PX(25), -PX(15), PX(58), 0));      // the lift itself
-    quiff.add(mesh(GEO.sphere, mHairL, PX(16), PX(13), PX(19), -PX(20), PX(68), 0));     // its lit crest
-    quiff.add(mesh(GEO.sphere, mHairD, PX(14), PX(10), PX(20), -PX(25), PX(50), 0));     // the fold over the brow
+    const pompGeo = new T.SphereGeometry(1, 56, 36);
+    const pPos = pompGeo.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+      let x = pPos.getX(i), y = pPos.getY(i), z = pPos.getZ(i);
+      let px = x * PX(44.5);
+      let py = y * PX(25.5);
+      let pz = z * PX(48.5);
+      const frontK = Math.max(0, -x);
+      px -= frontK * PX(12.5) * Math.exp(-Math.pow((y + 0.10) / 0.64, 2));
+      const sweepArc = Math.sin((z + 1) * Math.PI * 0.5);
+      py += -z * PX(1.8) + frontK * sweepArc * PX(5.8);
+      if (y < -0.30) {
+        py = -PX(7.6) + (y + 0.30) * PX(8.0);
+      }
+      // Smooth, broad diagonal comb-over wave contours (exact ref_don.jpg — NOT tight pinstripes!)
+      const combPhase = (y * 3.1 - z * 1.55 + x * 0.75) * Math.PI;
+      const ridge = 1.0 + 0.022 * Math.sin(combPhase);
+      pPos.setXYZ(i, px * ridge, py * ridge, pz * ridge);
+    }
+    pompGeo.computeVertexNormals();
+    const pompMesh = new T.Mesh(pompGeo, mHairL);
+    pompMesh.position.set(-PX(3.8), PX(79.2), PX(0.5));
+    pompMesh.rotation.z = -0.04;
+    pompMesh.castShadow = true;
+    quiff.add(pompMesh);
+
     rug.add(quiff);
     rug.userData.quiff = quiff;
     head.add(rug);
 
-    /* ---------------- the cap (phase 1, final boss / stage 5) ---------------- */
+    /* ---------------- THE RED MAGA CAP (Stage 5 final boss, phase 1) ---------------- */
     const cap = new T.Group();
-    cap.add(mesh(GEO.hemi, mHat, PX(31), PX(23), PX(32), 0, PX(51), 0));
-    // brim: worn LEVEL, not tilted down — a 0.2 rad droop put the front edge at
-    // PX(41) and, from a camera looking 27° down, the cap OCCLUDED its owner's
-    // eyes entirely (the face read as a bare orange dome).
-    const brim = mesh(GEO.box, mHatD, PX(30), PX(5.2), PX(54), -PX(36), PX(53), 0);
-    brim.rotation.z = 0.06; cap.add(brim);
-    cap.add(mesh(GEO.sphere, mHat, PX(3.4), PX(3.4), PX(3.4), 0, PX(74), 0));  // button
-    // the lettering, on a plane facing the game camera. The boss is yawed so
-    // his -x side faces the lens, so the label (like the face) belongs on -x:
-    // on +z it lands edge-on at his temple and the text is invisible.
-    const label = canvasTex(512, 160, (c, w, h) => {
+    const crownDome = new T.Mesh(new T.SphereGeometry(1, 30, 18, 0, TAU_, 0, Math.PI * 0.54), mHat);
+    crownDome.scale.set(PX(46.0), PX(34.5), PX(44.5));
+    crownDome.position.set(PX(3.0), PX(69.0), 0);
+    crownDome.castShadow = true;
+    cap.add(crownDome);
+    cap.add(mesh(GEO.sphere, mHatD, PX(4.0), PX(2.5), PX(4.0), PX(3.0), PX(104.0), 0));
+
+    // Curved bent baseball visor/brim sitting cleanly above his straight furrowed golden eyebrows
+    const brimGeo = new T.BoxGeometry(PX(38), PX(3.5), PX(66), 8, 1, 14);
+    const bPos = brimGeo.attributes.position;
+    for (let i = 0; i < bPos.count; i++) {
+      let bx = bPos.getX(i), by = bPos.getY(i), bz = bPos.getZ(i);
+      const zn = bz / PX(33);
+      const xn = (PX(19) - bx) / PX(38);
+      const roundBack = zn * zn * PX(14.0) * Math.max(0.25, xn);
+      bx += roundBack;
+      by -= zn * zn * PX(5.4) * (0.3 + 0.7 * xn);
+      bPos.setXYZ(i, bx, by, bz);
+    }
+    brimGeo.computeVertexNormals();
+    const brim = new T.Mesh(brimGeo, mHatD);
+    brim.position.set(-PX(46.0), PX(74.0), 0);
+    brim.rotation.z = 0.12;
+    brim.castShadow = true;
+    cap.add(brim);
+
+    // Curved front embroidery patch hugging the front red crown panels
+    const labelTex = canvasTex(512, 224, (c, w, h) => {
       c.clearRect(0, 0, w, h);
-      c.font = "900 118px 'Trebuchet MS', sans-serif";
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.lineWidth = 18; c.strokeStyle = 'rgba(70,0,0,0.9)';
-      c.strokeText('MAGA', w / 2, h / 2);
+      c.font = "900 116px 'Georgia', 'Times New Roman', serif";
+      c.lineWidth = 10; c.strokeStyle = 'rgba(72,6,8,0.85)';
+      c.strokeText('MAGA', w / 2, h * 0.44);
       c.fillStyle = '#ffffff';
-      c.fillText('MAGA', w / 2, h / 2);
+      c.fillText('MAGA', w / 2, h * 0.44);
+      c.font = "700 28px 'Trebuchet MS', sans-serif";
+      c.fillStyle = 'rgba(255,244,240,0.92)';
+      c.fillText('MAKE AMERICA GREAT AGAIN', w / 2, h * 0.82);
     });
-    label.center.set(0.5, 0.5);
-    const plate = new T.Mesh(new T.PlaneGeometry(PX(38), PX(16)),
-      new T.MeshBasicMaterial({ map: label, transparent: true, depthWrite: false, side: T.DoubleSide }));
-    // proud of the dome: an earlier pass sat the plate INSIDE the cap's own
-    // front surface and it never rendered at all.
-    plate.position.set(-PX(42), PX(57), 0);
-    plate.rotation.y = -Math.PI / 2;
-    plate.castShadow = false;
-    cap.add(plate);
+    const labelMat = new T.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: T.DoubleSide });
+    labelMat.userData.keepTransparent = true;
+    mats.push(labelMat);
+    const patchGeo = new T.CylinderGeometry(PX(44.2), PX(46.6), PX(24.5), 18, 1, true, -Math.PI * 0.5 - 0.66, 1.32);
+    const patch = new T.Mesh(patchGeo, labelMat);
+    patch.position.set(PX(2.5), PX(84.0), 0);
+    patch.castShadow = false;
+    patch.userData.noShadow = true;
+    cap.add(patch);
     head.add(cap);
 
     torso.add(head);
-    // ← the whole body hangs off this. Without it the torso, head, cap, rug
-    // and arms are an ORPHAN group: built, visible-flagged, never in the scene
-    // graph. (The same bug that hid the screen door — third time in this rig.)
     inner.add(torso);
 
-    /* ---------------- the chest, as a decal ----------------
-       Same reason as the face: every carved chest piece (shirt box, lapels,
-       tie, collar) was authored INSIDE the chest taper and the belly sphere,
-       so at gameplay size all five were invisible. A white shirt V, two lapels
-       and a tie that is far too long, drawn on ONE camera-facing plane that
-       stands proud of the jacket. */
-    const chestTex = canvasTex(256, 352, (c, w, h) => {
-      const X = v => v * w, Y = v => v * h;
-      c.clearRect(0, 0, w, h);
-      c.lineJoin = 'round';
-      const OUTL = '#0e1730';
-      c.fillStyle = '#f4f2e6'; c.strokeStyle = OUTL; c.lineWidth = 7;
-      c.beginPath();                                   // shirt
-      c.moveTo(X(0.72), Y(0.06)); c.lineTo(X(0.88), Y(0.94));
-      c.lineTo(X(0.12), Y(0.94)); c.lineTo(X(0.28), Y(0.06));
-      c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#1e2a49';                         // lapels
-      for (const s of [1, -1]) {
-        c.beginPath();
-        c.moveTo(X(0.5 + s * 0.22), Y(0.04));
-        c.lineTo(X(0.5 + s * 0.06), Y(0.34));
-        c.lineTo(X(0.5 - s * 0.02), Y(0.92));
-        c.lineTo(X(0.5 + s * 0.40), Y(0.30));
-        c.closePath(); c.fill(); c.stroke();
-      }
-      c.fillStyle = '#f4f2e6';                         // collar
-      c.beginPath();
-      c.moveTo(X(0.20), Y(0.08)); c.lineTo(X(0.80), Y(0.08));
-      c.lineTo(X(0.66), Y(0.00)); c.lineTo(X(0.34), Y(0.00));
-      c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#c0272d';                         // the tie
-      c.beginPath();
-      c.moveTo(X(0.42), Y(0.10)); c.lineTo(X(0.58), Y(0.10));
-      c.lineTo(X(0.62), Y(0.24)); c.lineTo(X(0.38), Y(0.24));
-      c.closePath(); c.fill(); c.stroke();
-      c.beginPath();
-      c.moveTo(X(0.40), Y(0.24)); c.lineTo(X(0.60), Y(0.24));
-      c.lineTo(X(0.66), Y(0.90)); c.lineTo(X(0.50), Y(0.99)); c.lineTo(X(0.34), Y(0.90));
-      c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = 'rgba(126,18,22,0.5)';
-      c.beginPath(); c.ellipse(X(0.50), Y(0.42), X(0.030), Y(0.16), 0.03, 0, TAU_); c.fill();
-    });
-    chestTex.center.set(0.5, 0.5);
-    const chestPlate = new T.Mesh(new T.PlaneGeometry(PX(46), PX(66)),
-      new T.MeshBasicMaterial({ map: chestTex, transparent: true, depthWrite: false }));
-    chestPlate.position.set(-PX(53), TY(146), 0);
-    chestPlate.rotation.y = -Math.PI / 2;
-    chestPlate.castShadow = false;
-    torso.add(chestPlate);
-
     /* ---------------- normalise to the hit box ----------------
-       A rig WALKER measures PX(141) tall (Box3 of a built shambler against a
-       168px FIG_PX.crown box — the mesh sits ~16% inside its own box, the same
-       convention every zombie already uses). The boss is scaled against that
-       number rather than against his own box, so `scale` keeps meaning the
-       same thing in both render paths: "how many walkers tall he is". */
+       Normalise against the non-cap silhouette height (with quiff visible) so
+       the figurine stands at the exact gameplay boss height on the lawn. */
+    cap.visible = false;
     inner.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(inner);
+    cap.visible = true;
     const h0 = Math.max(1e-4, box.max.y - box.min.y);
     const WALKER3D_PX = 141;
     const targetPx = WALKER3D_PX * ((t.figCrown || ZT.FIG_PX.crown) / ZT.FIG_PX.crown) * (t.scale || 1);
     const S = PX(targetPx) / h0;
     inner.scale.setScalar(S);
-    inner.position.y = -box.min.y * S;      // feet on the ground plane
+    inner.position.y = -box.min.y * S;
+
+    /* ---------------- SHIMMERING 3D GOLDEN DANCE INVINCIBILITY AURA ----------------
+       Visible ONLY while Donald performs a signature move (YMCA, accordion hands,
+       OK-pinch, thumbs-up, crowd-point). Uses a crystal-clear Fresnel edge-glow
+       energy dome + twin orbiting golden halo rings + ground spotlight + rising
+       sparkle motes so his face & dance remain 100% crisp while signaling invincibility!
+       Intentionally NOT added to `mats` so hitFlash/opacity loops leave it untouched. */
+    const auraGroup = new T.Group();
+    auraGroup.visible = false;
+    const auraUniforms = {
+      uTime: { value: 0 },
+      uAlpha: { value: 0 },
+      uHit: { value: 0 },
+    };
+    const auraShellMat = new T.ShaderMaterial({
+      uniforms: auraUniforms,
+      vertexShader: [
+        'varying vec3 vNorm;',
+        'varying vec3 vViewDir;',
+        'varying float vLocalY;',
+        'void main() {',
+        '  vLocalY = position.y;',
+        '  vec4 mvPos = modelViewMatrix * vec4( position, 1.0 );',
+        '  vNorm = normalize( normalMatrix * normal );',
+        '  vViewDir = normalize( -mvPos.xyz );',
+        '  gl_Position = projectionMatrix * mvPos;',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uTime;',
+        'uniform float uAlpha;',
+        'uniform float uHit;',
+        'varying vec3 vNorm;',
+        'varying vec3 vViewDir;',
+        'varying float vLocalY;',
+        'void main() {',
+        '  float ndv = abs( dot( normalize( vNorm ), normalize( vViewDir ) ) );',
+        '  float fres = pow( clamp( 1.0 - ndv, 0.0, 1.0 ), 1.45 );',
+        '  float wave = 0.78 + 0.22 * sin( vLocalY * 14.0 - uTime * 6.5 );',
+        '  float shimmer = 0.88 + 0.12 * sin( vLocalY * 26.0 + uTime * 11.0 );',
+        '  vec3 goldCol = mix( vec3( 1.0, 0.72, 0.08 ), vec3( 1.0, 0.96, 0.62 ), fres * 0.6 + uHit * 0.55 );',
+        '  float a = ( fres * 0.92 * wave * shimmer + 0.10 + uHit * 0.36 ) * uAlpha;',
+        '  gl_FragColor = vec4( goldCol, clamp( a, 0.0, 0.96 ) );',
+        '}',
+      ].join('\n'),
+      transparent: true,
+      depthWrite: false,
+      blending: T.NormalBlending,
+      side: T.FrontSide,
+    });
+    // Tall enough to fully envelop both plain Don AND Final Boss Don's red MAGA cap!
+    const auraShell = new T.Mesh(new T.SphereGeometry(1, 32, 24), auraShellMat);
+    auraShell.scale.set(PX(72), PX(154), PX(72));
+    auraShell.position.set(0, PX(130), 0);
+    auraShell.userData.noShadow = true;
+    auraGroup.add(auraShell);
+
+    const auraRingMat = new T.MeshBasicMaterial({
+      color: 0xffd633, transparent: true, opacity: 0.68,
+      depthWrite: false, blending: T.NormalBlending, side: T.DoubleSide,
+    });
+    // Three orbiting golden shield rings (knees, waist, and upper crown halo)
+    const auraRing1 = new T.Mesh(new T.TorusGeometry(PX(68), PX(2.0), 8, 44), auraRingMat);
+    auraRing1.position.set(0, PX(46), 0);
+    auraRing1.rotation.set(Math.PI * 0.46, 0, 0.14);
+    auraRing1.userData.noShadow = true;
+    auraGroup.add(auraRing1);
+
+    const auraRing2 = new T.Mesh(new T.TorusGeometry(PX(64), PX(1.8), 8, 40), auraRingMat);
+    auraRing2.position.set(0, PX(112), 0);
+    auraRing2.rotation.set(Math.PI * 0.54, 0, -0.14);
+    auraRing2.userData.noShadow = true;
+    auraGroup.add(auraRing2);
+
+    const auraRing3 = new T.Mesh(new T.TorusGeometry(PX(58), PX(1.6), 8, 40), auraRingMat);
+    auraRing3.position.set(0, PX(208), 0);
+    auraRing3.rotation.set(Math.PI * 0.48, 0, 0.12);
+    auraRing3.userData.noShadow = true;
+    auraGroup.add(auraRing3);
+
+    // Glowing golden ground spotlight ring at his feet
+    const groundTex = canvasTex(128, 128, (c, w, h) => {
+      const gr = c.createRadialGradient(w / 2, h / 2, w * 0.16, w / 2, h / 2, w * 0.5);
+      gr.addColorStop(0.0, 'rgba(255,244,170,0.0)');
+      gr.addColorStop(0.55, 'rgba(255,212,52,0.68)');
+      gr.addColorStop(0.80, 'rgba(255,184,24,0.92)');
+      gr.addColorStop(1.0, 'rgba(255,170,20,0.0)');
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    });
+    const auraBaseMat = new T.MeshBasicMaterial({
+      map: groundTex, transparent: true, opacity: 0.9,
+      depthWrite: false, blending: T.NormalBlending, side: T.DoubleSide,
+    });
+    const auraBase = new T.Mesh(new T.CircleGeometry(PX(78), 32), auraBaseMat);
+    auraBase.rotation.x = -Math.PI / 2;
+    auraBase.position.set(0, PX(2.4), 0);
+    auraBase.userData.noShadow = true;
+    auraGroup.add(auraBase);
+
+    // 10 soft glowing golden star-sparkle sprites spiraling gently around the outer silhouette!
+    const sparkTex = canvasTex(64, 64, (c, w, h) => {
+      const cx = w / 2, cy = h / 2;
+      const sg = c.createRadialGradient(cx, cy, 0, cx, cy, w * 0.48);
+      sg.addColorStop(0.0, 'rgba(255,255,235,1.0)');
+      sg.addColorStop(0.28, 'rgba(255,228,110,0.85)');
+      sg.addColorStop(0.65, 'rgba(255,190,42,0.22)');
+      sg.addColorStop(1.0, 'rgba(255,170,20,0.0)');
+      c.fillStyle = sg; c.fillRect(0, 0, w, h);
+    });
+    const moteMat = new T.SpriteMaterial({
+      map: sparkTex, color: 0xffe880, transparent: true, opacity: 0.88,
+      depthWrite: false, blending: T.AdditiveBlending,
+    });
+    const auraMotes = [];
+    for (let i = 0; i < 10; i++) {
+      const m = new T.Sprite(moteMat);
+      m.userData.noShadow = true;
+      auraGroup.add(m);
+      auraMotes.push({ mesh: m, phase: (i / 10) * TAU_, rad: PX(62 + (i % 3) * 8) });
+    }
+    inner.add(auraGroup);
 
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.traverse(o => { if (o.userData && o.userData.noShadow) o.castShadow = false; });
 
     return {
-      group: g, mats, torso, head, legL, legR, armL, armR,
+      group: g, mats, torso, head,
+      legL, legR, kneeL: legLc.knee, kneeR: legRc.knee, footL: legLc.foot, footR: legRc.foot,
+      armL, armR, elbowL: armLc.elbow, elbowR: armRc.elbow, handL: armLc.hand, handR: armRc.hand,
+      thigh: PX(THIGH), shin: PX(SHIN), ankle: PX(ANKLE),
+      handRigL: armLc.rig, handRigR: armRc.rig,
+      tieGroup, eyelids,
+      aura: { group: auraGroup, uniforms: auraUniforms, ring1: auraRing1, ring2: auraRing2, ring3: auraRing3, ringMat: auraRingMat, base: auraBase, baseMat: auraBaseMat, motes: auraMotes, moteMat },
       headProp: null, held: null, rug, cap, isBoss: true, faceTex,
-      innerS: S,   // the hit-box normalisation scale — head-anchored FX need it
-      hipY, shoY: PX(LY.shoulder), headY: PX(LY.head) - hipY, spec: t,
+      innerS: S,
+      hipY, shoY: PX(LY.shoulder), headY: TY(LY.head), spec: t,
     };
   }
 
@@ -1594,57 +2415,118 @@
       return c.getHex();
     };
     const jf = L.grime;
+    const isNews = t.id === 'newspaper';
+    const isRunner = t.id === 'runner';
+    const isBrute = t.id === 'brute';
+    const isDigger = t.id === 'digger';
+
     const mSkin = M_(tint(L.skin.base, jf), 'skin'), mSkinD = M_(tint(L.skin.dark, jf), 'skin'),
           mSkinL = M_(tint(L.skin.light, jf), 'skin');
     const mCloth = M_(tint(L.suit.base, jf)), mClothD = M_(tint(L.suit.dark, jf)),
           mClothL = M_(tint(L.suit.light, jf));
     const mPants = M_(tint(L.pants.base, jf)), mPantsD = M_(tint(L.pants.dark, jf));
-    const mShoe = M_('#3f2c1c'), mShoeD = M_('#241811'), mDark = M_('#2a2a22');
-    const mBone = MF_('#ece8d6'), mEye = MF_('#f7f5ee'), mPup = MF_('#221d18'), mGlint = MF_('#ffffff');
-    const mMouth = M_('#3a1414'), mTongue = M_('#7d2f33');
-    const mShirt = M_('#cdc6ab'), mButton = MK_('#d8cfae');
-    const mMetal = MK_('#b6bfc8'), mMetalD = MK_('#7c858e');
-    const mTie = M_('#8d3a34'), mTieS = M_('#d9d3bd');
+    const mShoe = isNews ? M_('#6e4884')
+      : isRunner ? M_('#cc2c28')
+      : isBrute ? M_('#1e1f24')
+      : M_('#422c1b');
+    const mShoeD = isRunner ? M_('#f4f2ea') : M_('#241811');
+    const mDark = M_('#22201c'), mHairGray = M_('#d8d6ce'), mHairBrown = M_('#5c3820');
+    const mBone = MF_('#ece8d6'), mEye = MF_('#faf8f2'), mPup = MF_('#181410'), mGlint = MF_('#ffffff');
+    const mMouth = M_('#3d1216'), mTongue = M_('#963a44');
+    const mShirt = M_('#f2efe6'), mButton = MK_('#d8cfae');
+    const mWhite = M_('#f4f2ec'), mRed = M_('#cc2a24'), mDenim = M_('#334e7c'), mBrass = MK_('#e2b846');
+    const mSocket = M_('#5d6e4c');
+
+    // Character-specific procedural costume textures (exact PvZ 1 details!)
+    let mTorsoMain = mCloth;
+    let mBoxer = mPants;
+    if (isBrute) {
+      // Football Zombie crimson #99 jersey texture!
+      const jTex = canvasTex(256, 256, (c, w, h) => {
+        c.fillStyle = '#cc2824'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#f6f5ef';
+        c.fillRect(0, h * 0.06, w, 12);
+        c.font = "900 108px 'Impact', 'Arial Black', sans-serif";
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.strokeStyle = '#6c100e'; c.lineWidth = 8;
+        c.strokeText('99', w * 0.5, h * 0.54);
+        c.fillText('99', w * 0.5, h * 0.54);
+      });
+      mTorsoMain = new T.MeshToonMaterial({ map: jTex, gradientMap: GRAD_Z });
+      rim(mTorsoMain, 0xffd6a8, 2.2, 0.28); mats.push(mTorsoMain);
+    } else if (isDigger) {
+      // Digger Zombie red-and-black plaid flannel shirt!
+      const plTex = canvasTex(128, 128, (c, w, h) => {
+        c.fillStyle = '#c43226'; c.fillRect(0, 0, w, h);
+        c.fillStyle = 'rgba(28,16,14,0.55)';
+        for (let i = 0; i < w; i += 24) { c.fillRect(i, 0, 7, h); c.fillRect(0, i, w, 7); }
+        c.fillStyle = 'rgba(255,215,160,0.22)';
+        for (let i = 12; i < w; i += 24) { c.fillRect(i, 0, 2, h); c.fillRect(0, i, w, 2); }
+      });
+      mTorsoMain = new T.MeshToonMaterial({ map: plTex, gradientMap: GRAD_Z });
+      rim(mTorsoMain, 0xffd6a8, 2.2, 0.28); mats.push(mTorsoMain);
+    } else if (isNews) {
+      // Iconic PvZ Newspaper Zombie pink boxers with cute little red hearts!
+      const bxTex = canvasTex(128, 128, (c, w, h) => {
+        c.fillStyle = '#f5a6b8'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#e0364c';
+        for (let r = 0; r < 4; r++) {
+          for (let k = 0; k < 4; k++) {
+            const hx = (k + (r % 2) * 0.5) * 32 + 12, hy = r * 32 + 14;
+            c.beginPath(); c.arc(hx - 4, hy, 4.5, 0, TAU_); c.arc(hx + 4, hy, 4.5, 0, TAU_);
+            c.moveTo(hx - 8.5, hy + 1); c.lineTo(hx, hy + 11); c.lineTo(hx + 8.5, hy + 1);
+            c.fill();
+          }
+        }
+      });
+      mBoxer = new T.MeshToonMaterial({ map: bxTex, gradientMap: GRAD_Z });
+      rim(mBoxer, 0xffd6a8, 2.4, 0.22); mats.push(mBoxer);
+    }
 
     const hipY = PX(56 * b.legLen);
     const shoY = hipY + PX(32);
     const shoW = PX(21 * b.shoulder * bulk);
     const legW = PX(7.4 * bulk);
-    /* Segment lengths, in sprite px, that ADD UP to the hip height so the sole
-       lands on y=0 with the leg straight: 26 (hip) + 18 (knee) + 12 (ankle). */
     const THIGH = 26, SHIN = 18, ANKLE = 12;
 
-    /* ---------------- legs (hip → knee → ankle chain) ----------------
-       The old leg was ONE rigid group pivoting at the hip, which is why the
-       walk read as a scarecrow and why the sole sawed through the lawn on the
-       stride: nothing could absorb the swing. It is now a three-joint chain,
-       and the ankle carries a real shoe (sole, heel, toe cap, strap) whose
-       bottom sits exactly ANKLE px under the ankle pivot. */
+    /* ---------------- legs (hip → knee → ankle, properly spaced LEFT/RIGHT along ±Z!) ---------------- */
     const mkLeg = (side, back) => {
       const grp = new T.Group();
-      grp.position.set(side * PX(6.6 * bulk), hipY, 0);
-      const mat = back ? mPantsD : mPants;
+      grp.position.set(0, hipY, side * PX(7.2 * bulk));
+      const matUpper = isNews ? mBoxer : (back ? mPantsD : mPants);
+      const matShin = (isNews || isRunner) ? (back ? mSkinD : mSkin)
+        : (side < 0 && !isBrute && !isDigger ? (back ? mSkinD : mSkin) : (back ? mPantsD : mPants)); // PvZ Browncoat torn pant cuff!
       const matShoe = back ? mShoeD : mShoe;
-      grp.add(mesh(GEO.sphere, mat, PX(8.4 * bulk), PX(7.6), PX(7.8), 0, -PX(2), 0));      // hip ball
-      grp.add(mesh(GEO.capsule, mat, legW, PX(14), legW, 0, -PX(13.5), 0));               // thigh
-      const knee = new T.Group(); knee.position.set(0, -PX(THIGH), 0);
-      knee.add(mesh(GEO.sphereLo, mat, PX(6.6 * bulk), PX(6.2), PX(6.4), 0, 0, 0));       // knee cap
-      knee.add(mesh(GEO.capsule, mat, legW * 0.86, PX(9), legW * 0.86, 0, -PX(9), 0));    // shin
-      const cuff = mesh(GEO.torusHi, back ? mPantsD : mPants, PX(7.2), PX(7.2), PX(4.4), 0, -PX(15.5), 0);
-      cuff.rotation.x = Math.PI / 2; knee.add(cuff);                                       // trouser cuff (hides the seam)
-      const foot = new T.Group(); foot.position.set(0, -PX(SHIN), 0);
-      foot.add(mesh(GEO.sphereLo, matShoe, PX(6.4), PX(5.4), PX(6.6), -PX(1), -PX(0.6), 0));      // ankle
-      foot.add(mesh(GEO.box, matShoe, PX(11), PX(6.4), PX(9.4), -PX(2.6), -PX(6.4), 0));          // shoe body
-      foot.add(mesh(GEO.sphere, matShoe, PX(5.4), PX(4.4), PX(7.4), -PX(8), -PX(7.6), 0));        // toe cap
-      /* a real sole: a pale MIDSOLE lip plus a dark outsole under it, wide
-         enough to break the boot's silhouette from the side */
-      foot.add(mesh(GEO.box, mBone, PX(21), PX(2.2), PX(11.6), -PX(3.4), -PX(9.6), 0));           // midsole
-      foot.add(mesh(GEO.box, mShoeD, PX(21.6), PX(3.0), PX(11.2), -PX(3.4), -PX(11.7), 0));       // outsole
-      foot.add(mesh(GEO.box, mShoeD, PX(4.6), PX(5.2), PX(8.4), PX(2.4), -PX(8.4), 0));           // heel block
-      for (const lz of [-PX(2.4), PX(2.4)]) {
-        const lace = mesh(GEO.box, mBone, PX(1.8), PX(2.4), PX(2.6), -PX(5.2), -PX(2.6), lz);
-        lace.rotation.z = 0.18; foot.add(lace);
+
+      grp.add(mesh(GEO.sphere, matUpper, PX(8.6 * bulk), PX(7.8), PX(8.0), 0, -PX(2), 0));
+      if (isNews || isRunner) {
+        // Shorts / Boxers upper half + bare green knee/lower thigh
+        grp.add(mesh(GEO.cylHi, matUpper, legW * 1.15, PX(14), legW * 1.15, 0, -PX(8.5), 0));
+        grp.add(mesh(GEO.capsule, back ? mSkinD : mSkin, legW * 0.78, PX(10), legW * 0.78, 0, -PX(20), 0));
+      } else {
+        grp.add(mesh(GEO.capsule, matUpper, legW, PX(14), legW, 0, -PX(13.5), 0));
+        if (isBrute) grp.add(mesh(GEO.box, mRed, PX(2.4), PX(20), PX(2.2), 0, -PX(13), side * PX(legW * 0.95)));
       }
+
+      const knee = new T.Group(); knee.position.set(0, -PX(THIGH), 0);
+      knee.add(mesh(GEO.sphereLo, matShin, PX(6.4 * bulk), PX(6.0), PX(6.2), 0, 0, 0));
+      knee.add(mesh(GEO.capsule, matShin, legW * 0.82, PX(9), legW * 0.82, 0, -PX(9), 0));
+      if (isRunner) {
+        // Pole Vaulter iconic white tube socks with red stripes!
+        knee.add(mesh(GEO.cylHi, mWhite, legW * 0.88, PX(11), legW * 0.88, 0, -PX(11), 0));
+        knee.add(mesh(GEO.cylHi, mRed, legW * 0.91, PX(2.2), legW * 0.91, 0, -PX(7.2), 0));
+      } else if (!isNews) {
+        const cuff = mesh(GEO.torusHi, matUpper, PX(7.2), PX(7.2), PX(4.4), 0, -PX(15.5), 0);
+        cuff.rotation.x = Math.PI / 2; knee.add(cuff);
+      }
+
+      const foot = new T.Group(); foot.position.set(0, -PX(SHIN), 0);
+      foot.add(mesh(GEO.sphereLo, matShoe, PX(6.4), PX(5.4), PX(6.6), -PX(1), -PX(0.6), 0));
+      foot.add(mesh(GEO.box, matShoe, PX(11), PX(6.4), PX(9.4), -PX(2.6), -PX(6.4), 0));
+      foot.add(mesh(GEO.sphere, isRunner ? mWhite : matShoe, PX(5.4), PX(4.4), PX(7.4), -PX(8), -PX(7.6), 0));
+      foot.add(mesh(GEO.box, mBone, PX(21), PX(2.2), PX(11.6), -PX(3.4), -PX(9.6), 0));
+      foot.add(mesh(GEO.box, isBrute ? mDark : mShoeD, PX(21.6), PX(3.0), PX(11.2), -PX(3.4), -PX(11.7), 0));
+      foot.add(mesh(GEO.box, mShoeD, PX(4.6), PX(5.2), PX(8.4), PX(2.4), -PX(8.4), 0));
       knee.add(foot);
       grp.add(knee);
       return { grp, knee, foot };
@@ -1653,63 +2535,86 @@
     const legL = legLc.grp, legR = legRc.grp;
     g.add(legL); g.add(legR);
 
-    /* ---------------- torso (pivot at hip) ----------------
-       Jacket silhouette: wide shoulders tapering to a pinched waist, a rounded
-       shoulder cap each side, torn hem, then the open front — shirt V, lapels,
-       belt, buttons, pocket flaps and cloth-fold ridges — so the torso is a
-       COSTUME with seams and hardware, not a barrel with a V painted on it. */
+    /* ---------------- torso (character-specific PvZ costumes!) ---------------- */
     const torso = new T.Group(); torso.position.set(0, hipY, 0);
-    torso.add(mesh(GEO.sphere, mPants, PX(14 * bulk), PX(11), PX(12.5), 0, PX(4), 0));         // pelvis
-    torso.add(mesh(GEO.taper, mCloth, shoW, PX(31), PX(15.5), 0, PX(20), 0));                  // jacket
+    // Chest depth along X (front-to-back), shoulder breadth along Z (left-to-right)!
+    const chestX = PX(12.2 * bulk), chestZ = shoW * 0.84;
+    torso.add(mesh(GEO.sphere, isNews ? mBoxer : mPants, PX(11.8 * bulk), PX(11.0), PX(13.8 * bulk), 0, PX(4), 0));
+    torso.add(mesh(GEO.taper, mTorsoMain, chestX, PX(31), chestZ, 0, PX(20), 0));
     for (const s of [-1, 1]) {
-      torso.add(mesh(GEO.sphere, mCloth, PX(10.5 * bulk), PX(9), PX(10), -PX(1), PX(33.5), s * PX(12.5 * b.shoulder)));
+      torso.add(mesh(GEO.sphere, isRunner ? mSkin : mCloth, PX(9.2 * bulk), PX(8.6), PX(9.8), -PX(0.5), PX(33.5), s * PX(13.5 * b.shoulder)));
     }
-    torso.add(mesh(GEO.sphere, mClothD, shoW * 0.78, PX(5.5), PX(13.5), 0, PX(5), 0));         // torn hem
-    // cloth-fold ridges: a belt at the waist plus one crease above it — the
-    // cheapest honest read of "this is cloth, not plastic"
-    const belt = mesh(GEO.torusHi, mDark, PX(15.2), PX(15.2), PX(5.6), 0, PX(6.5), 0);
-    belt.rotation.x = Math.PI / 2; torso.add(belt);
-    torso.add(mesh(GEO.box, mButton, PX(2.4), PX(5), PX(6.2), -PX(15.2), PX(6.5), 0));          // buckle
-    const crease = mesh(GEO.torusHi, mClothD, PX(16.4), PX(13.6), PX(2.2), 0, PX(21), 0);
-    crease.rotation.x = Math.PI / 2; torso.add(crease);
-    // open jacket front: shirt V + two lapels
-    torso.add(mesh(GEO.box, mShirt, PX(3), PX(24), PX(13), -PX(13.5), PX(22), 0));
-    for (const s of [-1, 1]) {
-      const lap = mesh(GEO.taper, mClothD, PX(4), PX(26), PX(2.6), -PX(14), PX(22), s * PX(6.5));
-      lap.rotation.x = s * 0.30; lap.rotation.z = 0.16; torso.add(lap);
+    if (isBrute) {
+      // Football #99 front plate standing cleanly proud of the crimson jersey
+      const nPlate = new T.Mesh(new T.PlaneGeometry(PX(19), PX(19)), mTorsoMain);
+      nPlate.position.set(-PX(13.6 * bulk), PX(22), 0); nPlate.rotation.y = -Math.PI / 2;
+      torso.add(nPlate);
+      const belt = mesh(GEO.torusHi, mWhite, PX(12.4 * bulk), PX(14.0 * bulk), PX(4.2), 0, PX(6.5), 0);
+      belt.rotation.x = Math.PI / 2; torso.add(belt);
+    } else if (isDigger) {
+      // Iconic PvZ Digger blue denim bib overalls + brass suspender buttons!
+      torso.add(mesh(GEO.box, mDenim, PX(4.0), PX(24), PX(18 * bulk), -PX(11.5 * bulk), PX(17), 0));
+      for (const s of [-1, 1]) {
+        torso.add(mesh(GEO.box, mDenim, PX(16), PX(18), PX(3.6), 0, PX(27), s * PX(8.2)));
+        torso.add(mesh(GEO.sphereLo, mBrass, PX(2.2), PX(2.2), PX(2.2), -PX(13.6 * bulk), PX(25.5), s * PX(6.2)));
+      }
+      const belt = mesh(GEO.torusHi, mDark, PX(12.2 * bulk), PX(13.8 * bulk), PX(4.4), 0, PX(6.5), 0);
+      belt.rotation.x = Math.PI / 2; torso.add(belt);
+    } else if (isRunner) {
+      // Pole Vaulter 80s athletic tank top with crisp white side stripes!
+      for (const s of [-1, 1]) {
+        torso.add(mesh(GEO.box, mWhite, PX(4.0), PX(28), PX(2.2), -PX(1), PX(20), s * PX(15.5)));
+      }
+      const trim = mesh(GEO.torusHi, mWhite, PX(9.8), PX(10.8), PX(3.2), 0, PX(34.5), 0);
+      trim.rotation.x = Math.PI / 2; torso.add(trim);
+    } else {
+      // Browncoat & Newspaper: open jacket/vest + crisp white shirt V + lapels + snug belt!
+      torso.add(mesh(GEO.sphere, mClothD, PX(12.4 * bulk), PX(5.2), PX(14.2 * bulk), 0, PX(5), 0));
+      const belt = mesh(GEO.torusHi, mDark, PX(11.8 * bulk), PX(13.6 * bulk), PX(4.4), 0, PX(6.5), 0);
+      belt.rotation.x = Math.PI / 2; torso.add(belt);
+      torso.add(mesh(GEO.box, mButton, PX(2.4), PX(4.8), PX(6.0), -PX(12.6 * bulk), PX(6.5), 0));
+      torso.add(mesh(GEO.box, mShirt, PX(3.6), PX(24), PX(13.5), -PX(11.6 * bulk), PX(22), 0));
+      for (const s of [-1, 1]) {
+        const lap = mesh(GEO.taper, mClothD, PX(4.0), PX(26), PX(3.2), -PX(12.2 * bulk), PX(22), s * PX(7.2));
+        lap.rotation.x = s * 0.28; lap.rotation.z = 0.14; torso.add(lap);
+      }
+      const collar = mesh(GEO.torusHi, mShirt, PX(9.2), PX(10.2), PX(5.0), 0, PX(34.5), 0);
+      collar.rotation.x = Math.PI / 2; torso.add(collar);
+      if (isNews) {
+        // Grandpa black tie on Newspaper Zombie
+        torso.add(mesh(GEO.box, mDark, PX(2.6), PX(18), PX(4.2), -PX(13.6 * bulk), PX(21), 0));
+      }
     }
-    for (let i = 0; i < 3; i++) torso.add(mesh(GEO.sphereLo, mButton, PX(1.5), PX(1.5), PX(1.5), -PX(12.6), PX(28 - i * 8), PX(4.2)));
-    for (const s of [-1, 1]) torso.add(mesh(GEO.box, mClothD, PX(1.4), PX(6.4), PX(9), -PX(11.4), PX(13), s * PX(9.4)));  // pocket flaps
-    // collar roll
-    const collar = mesh(GEO.torusHi, mClothD, PX(9.5), PX(9.5), PX(6), 0, PX(34), 0);
-    collar.rotation.x = Math.PI / 2; torso.add(collar);
-    if (t.props.includes('tie')) ZPROP3D.tie(torso, M_, PX(30));
+    if (t.props.includes('tie')) ZPROP3D.tie(torso, M_, PX(32));
     if (t.props.includes('pads')) ZPROP3D.pads(torso, M_, PX(32));
 
-    /* ---------------- arms (shoulder → elbow → hand) ----------------
-       Same story as the legs: one rigid tube from the shoulder meant a swing
-       that sheared the elbow through the jacket. The upper arm keeps its
-       sleeve, the cuff closes the joint, and everything below the cuff is
-       bare forearm + a real hand (palm, thumb, three fingers). */
+    /* ---------------- arms (shoulder → elbow → hand, authentic sleeve lengths per PvZ type!) ---------------- */
     const mkArm = (side, back) => {
       const grp = new T.Group();
-      grp.position.set(-PX(2), PX(31), side * PX(13 * b.shoulder));
-      const mat = back ? mClothD : mCloth;
+      grp.position.set(-PX(2), PX(31), side * PX(13.5 * b.shoulder));
+      const matUp = isRunner ? (back ? mSkinD : mSkin) : (back ? mClothD : mCloth);
+      const matLo = (isRunner || isBrute || isDigger) ? (back ? mSkinD : mSkin)
+        : (isNews ? mShirt : (back ? mClothD : mCloth)); // Browncoats wear full sleeves!
       const matS = back ? mSkinD : mSkin;
-      grp.add(mesh(GEO.sphere, mat, PX(9.4), PX(8.4), PX(9.2), 0, 0, 0));                   // shoulder cap
-      grp.add(mesh(GEO.capsule, mat, PX(6.6), PX(10), PX(6.6), 0, -PX(13), 0));             // upper arm (sleeve)
-      const cuff = mesh(GEO.torusHi, back ? mClothD : mCloth, PX(7.4), PX(7.4), PX(4.6), 0, -PX(20.5), 0);
-      cuff.rotation.x = Math.PI / 2; grp.add(cuff);                                          // sleeve cuff closes the elbow
+      grp.add(mesh(GEO.sphere, matUp, PX(9.0), PX(8.2), PX(9.0), 0, 0, 0));
+      grp.add(mesh(GEO.capsule, matUp, PX(6.4), PX(10), PX(6.4), 0, -PX(13), 0));
+      if (!isRunner) {
+        const cuff = mesh(GEO.torusHi, isBrute ? mWhite : matUp, PX(7.2), PX(7.2), PX(4.2), 0, -PX(20.5), 0);
+        cuff.rotation.x = Math.PI / 2; grp.add(cuff);
+      }
       const elbow = new T.Group(); elbow.position.set(0, -PX(24), 0);
-      elbow.add(mesh(GEO.sphereLo, matS, PX(6.2), PX(6.0), PX(6.2), 0, 0, 0));              // elbow
-      elbow.add(mesh(GEO.capsule, matS, PX(5.8), PX(8), PX(5.8), 0, -PX(8), 0));            // forearm
+      elbow.add(mesh(GEO.sphereLo, matLo, PX(6.0), PX(5.8), PX(6.0), 0, 0, 0));
+      elbow.add(mesh(GEO.capsule, matLo, PX(5.6), PX(8.5), PX(5.6), 0, -PX(8.5), 0));
+      if (!isRunner && !isBrute && !isDigger) {
+        const wc = mesh(GEO.torusHi, mShirt, PX(5.8), PX(5.8), PX(2.8), 0, -PX(15.5), 0);
+        wc.rotation.x = Math.PI / 2; elbow.add(wc);
+      }
       const hand = new T.Group(); hand.position.set(0, -PX(18), 0);
-      hand.add(mesh(GEO.torusHi, matS, PX(5.4), PX(5.4), PX(3), 0, PX(3.4), 0));            // wrist break
-      hand.add(mesh(GEO.sphere, matS, PX(6.6), PX(5.8), PX(7.8), -PX(1), -PX(2), 0));      // palm
-      const th = mesh(GEO.capsule, matS, PX(2.6), PX(3.6), PX(2.6), -PX(5), -PX(5.4), side * PX(5));
-      th.rotation.z = -0.55; th.rotation.x = side * 0.6; hand.add(th);                       // thumb
+      hand.add(mesh(GEO.sphere, matS, PX(6.4), PX(5.6), PX(7.4), -PX(1), -PX(2), 0));
+      const th = mesh(GEO.capsule, matS, PX(2.4), PX(3.4), PX(2.4), -PX(5), -PX(5.2), side * PX(4.8));
+      th.rotation.z = -0.55; th.rotation.x = side * 0.6; hand.add(th);
       for (let i = 0; i < 3; i++) {
-        const f = mesh(GEO.capsule, matS, PX(2.7), PX(6), PX(2.7), -PX(4.2), -PX(8.2), (i - 1) * PX(4.1));
+        const f = mesh(GEO.capsule, matS, PX(2.5), PX(5.8), PX(2.5), -PX(4.2), -PX(8.0), (i - 1) * PX(3.9));
         f.rotation.z = -0.24 - i * 0.05; hand.add(f);
       }
       elbow.add(hand);
@@ -1720,76 +2625,140 @@
     const armL = armLc.grp, armR = armRc.grp;
     torso.add(armL); torso.add(armR);
 
-    /* ---------------- head (pivot at neck) ----------------
-       Head-local origin = top of the neck; the cranium is centred at +PX(15)
-       and the crown still lands at ~PX(31), which is the envelope every HEAD
-       PROP is authored against — so the cone, bucket and helmet keep fitting.
-       What changed is the modelling UNDER the props: cheekbones, sunken eye
-       sockets with a flat unlit sclera and a glint, heavy lids, eyebags, a
-       nostril-punched nose, an outer+inner ear, and a grin with a tongue and
-       a real tooth row. */
+    /* ---------------- CLASSIC PvZ ZOMBIE HEAD (gaunt skull, hooded recessed eyes, slack jaw) ---------------- */
     const head = new T.Group(); head.position.set(0, PX(42), 0);
     const sk = b.headScale;
-    head.add(mesh(GEO.cylHi, mSkinD, PX(6.4), PX(13), PX(6.4), 0, -PX(5), 0));                  // neck
-    head.add(mesh(GEO.sphereHi, mSkin, PX(17 * sk), PX(16 * sk), PX(16.5 * sk), PX(1 * sk), PX(15 * sk), 0)); // cranium
-    head.add(mesh(GEO.sphere, mSkinD, PX(15.4 * sk), PX(12 * sk), PX(15 * sk), PX(3.5 * sk), PX(12 * sk), 0)); // occiput shadE
-    head.add(mesh(GEO.sphere, mSkin, PX(12 * sk), PX(8.5 * sk), PX(13.5 * sk), -PX(5 * sk), PX(4 * sk), 0));  // muzzle
-    head.add(mesh(GEO.sphere, mSkin, PX(14 * sk), PX(10 * sk), PX(14 * sk), -PX(6 * sk), -PX(3 * sk), 0));    // jaw
-    head.add(mesh(GEO.sphere, mSkinD, PX(8 * sk), PX(3.2 * sk), PX(9 * sk), -PX(10 * sk), -PX(11 * sk), 0));  // chin
-    head.add(mesh(GEO.sphere, mSkinD, PX(14 * sk), PX(3.6 * sk), PX(16 * sk), PX(2 * sk), PX(20 * sk), 0));   // brow ridge
+    head.add(mesh(GEO.cylHi, mSkinD, PX(5.8), PX(13), PX(5.8), PX(0.5), -PX(5), 0));              // thin undead neck
+    // Classic PvZ elongated skull cranium: fuller rounded dome tapering into gaunt sunken cheeks
+    head.add(mesh(GEO.sphereHi, mSkin, PX(16.8 * sk), PX(17.8 * sk), PX(15.6 * sk), PX(1.6 * sk), PX(16.6 * sk), 0));
+    head.add(mesh(GEO.sphere, mSkinD, PX(14.4 * sk), PX(13.2 * sk), PX(13.8 * sk), PX(5.2 * sk), PX(13.6 * sk), 0));
+    // Pronounced overhanging PvZ brow ridge casting shade over the eye sockets
+    head.add(mesh(GEO.sphere, mSkin, PX(11.6 * sk), PX(4.4 * sk), PX(14.4 * sk), -PX(6.4 * sk), PX(18.0 * sk), 0));
+    head.add(mesh(GEO.sphere, mSkinD, PX(10.8 * sk), PX(2.8 * sk), PX(13.6 * sk), -PX(7.2 * sk), PX(16.2 * sk), 0));
+    // Upper muzzle & gaunt cheekbones + dark sunken cheek hollows + low ears
+    head.add(mesh(GEO.sphere, mSkin, PX(10.8 * sk), PX(6.8 * sk), PX(11.8 * sk), -PX(6.4 * sk), PX(3.8 * sk), 0));
     for (const s of [-1, 1]) {
-      head.add(mesh(GEO.sphere, mSkin, PX(5.8 * sk), PX(5 * sk), PX(6 * sk), -PX(11 * sk), PX(2.5 * sk), s * PX(9 * sk)));   // cheekbone
-      head.add(mesh(GEO.sphere, mSkinD, PX(6 * sk), PX(3 * sk), PX(5.4 * sk), -PX(13 * sk), PX(2.6 * sk), s * PX(7.4 * sk))); // eyebag
-      head.add(mesh(GEO.sphereLo, mSkin, PX(4.6 * sk), PX(5.4 * sk), PX(3.6 * sk), PX(2 * sk), PX(10 * sk), s * PX(16 * sk))); // ear
-      head.add(mesh(GEO.sphereLo, mSkinD, PX(2.6 * sk), PX(3.4 * sk), PX(1.6 * sk), PX(2 * sk), PX(10 * sk), s * PX(17.2 * sk))); // ear canal
+      // prominent gaunt cheekbone
+      head.add(mesh(GEO.sphere, mSkin, PX(5.2 * sk), PX(3.8 * sk), PX(5.4 * sk), -PX(10.6 * sk), PX(5.2 * sk), s * PX(9.0 * sk)));
+      // sunken dark hollow under cheekbone
+      head.add(mesh(GEO.sphereLo, mSkinD, PX(4.4 * sk), PX(3.4 * sk), PX(3.0 * sk), -PX(8.4 * sk), PX(1.6 * sk), s * PX(11.0 * sk)));
+      // classic low PvZ ear
+      head.add(mesh(GEO.sphereLo, mSkin, PX(3.8 * sk), PX(5.4 * sk), PX(2.8 * sk), PX(2.4 * sk), PX(9.6 * sk), s * PX(15.2 * sk)));
+      head.add(mesh(GEO.sphereLo, mSkinD, PX(2.0 * sk), PX(3.0 * sk), PX(1.4 * sk), PX(2.4 * sk), PX(9.6 * sk), s * PX(16.2 * sk)));
     }
-    head.add(mesh(GEO.sphere, mSkin, PX(5.2 * sk), PX(4.4 * sk), PX(5.2 * sk), -PX(17 * sk), PX(1 * sk), 0));  // nose
-    for (const s of [-1, 1]) head.add(mesh(GEO.sphereLo, mSkinD, PX(1.1 * sk), PX(1 * sk), PX(1.1 * sk), -PX(21.2 * sk), -PX(0.9 * sk), s * PX(1.6 * sk))); // nostril
-    // grin: dark cavity + tongue + a real tooth row over the lip
-    head.add(mesh(GEO.sphereLo, mMouth, PX(9.8 * sk), PX(6.2 * sk), PX(12.4 * sk), -PX(12 * sk), -PX(4.6 * sk), 0));
-    head.add(mesh(GEO.sphere, mTongue, PX(5 * sk), PX(2 * sk), PX(7 * sk), -PX(14.4 * sk), -PX(7.4 * sk), 0));
-    for (let i = 0; i < 6; i++) {
-      head.add(mesh(GEO.box, mBone, PX(3 * sk), PX(3.8 * sk), PX(3.2 * sk), -PX(15.8 * sk), -PX(7.4 * sk), (i - 2.5) * PX(3.7 * sk)));
-    }
-    head.add(mesh(GEO.box, mBone, PX(2.8 * sk), PX(2.8 * sk), PX(2.8 * sk), -PX(15.8 * sk), -PX(1.2 * sk), -PX(2.6 * sk)));
-    head.add(mesh(GEO.box, mBone, PX(2.8 * sk), PX(2.8 * sk), PX(2.8 * sk), -PX(15.8 * sk), -PX(1.2 * sk), PX(2.6 * sk)));
-    /* eyes: a dark SOCKET, an unlit sclera standing proud of it, a flat pupil
-       and a specular glint. PvZ eyes are ENORMOUS — a small eye on a big
-       cranium is the single fastest way to make a stylised character read as
-       generic. From this near side-on camera a flush eye also disappears, so
-       the whole assembly sits forward of the muzzle. */
+    // Compact upturned PvZ stub nose with recessed dark nostrils (never a giant clown ball)
+    head.add(mesh(GEO.sphere, mSkinL, PX(3.4 * sk), PX(2.7 * sk), PX(3.6 * sk), -PX(15.0 * sk), PX(5.4 * sk), 0));
     for (const s of [-1, 1]) {
-      head.add(mesh(GEO.sphereLo, mSkinD, PX(7.4 * sk), PX(7.6 * sk), PX(6.6 * sk), -PX(11.4 * sk), PX(9.4 * sk), s * PX(7.2 * sk)));  // socket
-      head.add(mesh(GEO.sphereHi, mEye, PX(7.8 * sk), PX(8.4 * sk), PX(7.8 * sk), -PX(14.6 * sk), PX(9.6 * sk), s * PX(7.6 * sk)));    // sclera
-      /* pupils are pushed in BOTH directions — wider, and further out than the
-         sclera's own surface, or they vanish into the eye at gameplay scale */
-      head.add(mesh(GEO.sphereLo, mPup, PX(4.3 * sk), PX(4.6 * sk), PX(4.4 * sk), -PX(21.2 * sk), PX(9.2 * sk), s * PX(8 * sk)));     // pupil
-      head.add(mesh(GEO.sphereLo, mGlint, PX(1.5 * sk), PX(1.6 * sk), PX(1.5 * sk), -PX(22.6 * sk), PX(12 * sk), s * PX(6.6 * sk)));  // glint
-      const lid = mesh(GEO.sphere, mSkin, PX(6.6 * sk), PX(3.4 * sk), PX(7 * sk), -PX(13 * sk), PX(15.2 * sk), s * PX(7.6 * sk));
-      lid.rotation.z = -0.30; head.add(lid);                                                     // heavy lid
-      head.add(mesh(GEO.sphereLo, mSkinD, PX(2.6 * sk), PX(1.6 * sk), PX(2.4 * sk), -PX(15 * sk), PX(3.4 * sk), s * PX(11.4 * sk))); // cheek rot
+      head.add(mesh(GEO.sphereLo, mDark, PX(1.0 * sk), PX(0.95 * sk), PX(0.95 * sk), -PX(17.1 * sk), PX(4.4 * sk), s * PX(1.4 * sk)));
     }
-    // hair: overlapping SWEPT-BACK CLUMPS, not spikes. Five thin cones floating
-    // on the crown read as triangles stuck to a ball; a mop of nine flattened
-    // lumps that overlap each other and the skull reads as hair.
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const rr = PX(6.5) + PX(1.2) * ((i * 5) % 3);
-      const clump = mesh(GEO.sphereLo, i % 3 ? mDark : mSkinD,
-        rr * 1.5, rr * 1.15, rr * 1.35,
-        PX(4) + Math.cos(a) * PX(7), PX(27 + (i % 3) * 1.6), Math.sin(a) * PX(6.5));
-      clump.rotation.z = 0.30 + (i % 3) * 0.14;   // swept backwards
-      clump.rotation.x = Math.sin(a) * 0.5;
-      head.add(clump);
+
+    // HINGED SLACK PvZ JAW (bobs when shambling, drops wide when shocked/enraged!)
+    const jaw = new T.Group();
+    jaw.position.set(-PX(3.8 * sk), -PX(1.6 * sk), 0);
+    jaw.add(mesh(GEO.sphere, mSkin, PX(11.6 * sk), PX(6.8 * sk), PX(11.6 * sk), -PX(4.2 * sk), -PX(4.2 * sk), 0));
+    jaw.add(mesh(GEO.sphere, mSkinD, PX(7.0 * sk), PX(2.8 * sk), PX(7.8 * sk), -PX(7.8 * sk), -PX(9.6 * sk), 0));
+    jaw.add(mesh(GEO.sphereLo, mMouth, PX(8.6 * sk), PX(4.8 * sk), PX(10.6 * sk), -PX(8.2 * sk), -PX(2.4 * sk), 0));
+    jaw.add(mesh(GEO.sphere, mTongue, PX(4.4 * sk), PX(1.8 * sk), PX(6.2 * sk), -PX(10.0 * sk), -PX(4.8 * sk), 0));
+    // Classic PvZ sparse crooked yellowed teeth (distinctive gap-toothed undead grin)
+    const tSpecs = [
+      [-5.6, -0.5, 2.7], [-1.8, -0.9, 3.3], [2.4, -0.4, 2.9], [5.8, -0.8, 2.4],
+    ];
+    for (const [tz, ty, th] of tSpecs) {
+      jaw.add(mesh(GEO.box, mBone, PX(2.2 * sk), PX(th * sk), PX(2.3 * sk), -PX(12.0 * sk), PX((ty - 4.6) * sk), PX(tz * sk)));
     }
-    head.add(mesh(GEO.sphereLo, mDark, PX(11), PX(6), PX(11), PX(6), PX(30.5 * sk), 0));   // crown mass
+    head.add(jaw);
+    // Upper lip fold + 3 uneven yellowed upper buck teeth
+    head.add(mesh(GEO.sphere, mSkinD, PX(4.2 * sk), PX(1.8 * sk), PX(9.6 * sk), -PX(13.6 * sk), PX(0.4 * sk), 0));
+    head.add(mesh(GEO.box, mBone, PX(2.3 * sk), PX(3.5 * sk), PX(2.5 * sk), -PX(15.2 * sk), -PX(1.3 * sk), -PX(3.2 * sk)));
+    head.add(mesh(GEO.box, mBone, PX(2.1 * sk), PX(2.7 * sk), PX(2.2 * sk), -PX(15.3 * sk), -PX(1.1 * sk), PX(0.4 * sk)));
+    head.add(mesh(GEO.box, mBone, PX(2.3 * sk), PX(3.1 * sk), PX(2.4 * sk), -PX(15.1 * sk), -PX(1.4 * sk), PX(3.6 * sk)));
+
+    // CLASSIC PvZ RECESSED HOODED EYES — warm ivory sclera nestled inside dark orbital
+    // sockets with heavy drooping upper eyelids & under-eye bags (clear PvZ read, NO bulging googly balls!)
+    const scleraMat = MF_('#f0ebd2');
+    const mLid = mSkinD;
+    for (const [s, eSc, lidDrop, pOffY] of [[1, 1.06, 0.16, 0.15], [-1, 0.92, 0.30, -0.25]]) {
+      const ez = s * PX(6.3 * sk);
+      const ey = PX(11.0 * sk);
+      // 1. Soft dark recessed eye socket hollow
+      head.add(mesh(GEO.sphereLo, mSocket, PX(4.4 * sk * eSc), PX(5.9 * sk * eSc), PX(5.6 * sk * eSc), -PX(12.2 * sk), ey, ez));
+      // 2. Flattened, recessed warm-ivory eyeball seated cleanly inside the socket (never bulging out!)
+      head.add(mesh(GEO.sphereHi, scleraMat, PX(3.3 * sk * eSc), PX(4.9 * sk * eSc), PX(4.7 * sk * eSc), -PX(14.0 * sk), ey, ez));
+      // 3. Sleepy drooping PvZ upper eyelid resting across top ~28% of eye + crisp lash line
+      const lid = mesh(GEO.sphere, mLid, PX(3.6 * sk * eSc), PX(2.5 * sk * eSc), PX(5.0 * sk * eSc),
+        -PX(14.1 * sk), ey + PX((3.6 - lidDrop * 1.4) * sk * eSc), ez);
+      lid.rotation.x = s * (isBrute ? 0.30 : 0.14);
+      lid.rotation.z = -0.14;
+      head.add(lid);
+      const lash = mesh(GEO.box, mDark, PX(1.1 * sk), PX(0.85 * sk), PX(4.7 * sk * eSc),
+        -PX(16.1 * sk), ey + PX((2.55 - lidDrop * 1.3) * sk * eSc), ez);
+      lash.rotation.x = s * (isBrute ? 0.30 : 0.14);
+      head.add(lash);
+      // 4. Soft under-eye zombie bag
+      head.add(mesh(GEO.sphereLo, mSkinD, PX(2.5 * sk * eSc), PX(1.4 * sk * eSc), PX(4.4 * sk * eSc),
+        -PX(14.1 * sk), ey - PX(4.1 * sk * eSc), ez));
+      // 5. Crisp dark PvZ pupil flush on cornea (classic vacant undead gaze)
+      head.add(mesh(GEO.sphereLo, mPup, PX(1.2 * sk), PX(2.05 * sk), PX(2.05 * sk),
+        -PX((14.0 + 2.8 * eSc) * sk), ey + PX(pOffY * sk), ez - s * PX(0.35 * sk)));
+      head.add(mesh(GEO.sphereLo, mGlint, PX(0.55 * sk), PX(0.60 * sk), PX(0.60 * sk),
+        -PX((14.2 + 3.1 * eSc) * sk), ey + PX((pOffY + 0.85) * sk), ez - s * PX(0.9 * sk)));
+      if (isBrute) {
+        // Football Zombie fierce furrowed brow + black eye-black streaks under recessed eyes
+        const fb = mesh(GEO.box, mDark, PX(2.8), PX(2.2), PX(7.2), -PX(16.4 * sk), PX(15.6 * sk), ez);
+        fb.rotation.x = s * 0.28; head.add(fb);
+        head.add(mesh(GEO.box, mDark, PX(1.8), PX(1.8), PX(6.4), -PX(15.8 * sk), PX(5.6 * sk), ez));
+      }
+    }
+
+    // CHARACTER-SPECIFIC HAIR & FACIAL ACCESSORIES
+    let glasses = null;
+    if (isNews) {
+      // Newspaper Zombie: balding scalp + fluffy grey-white grandpa side hair + snug round spectacles!
+      for (const s of [-1, 1]) {
+        head.add(mesh(GEO.sphere, mHairGray, PX(8.6 * sk), PX(6.8 * sk), PX(6.2 * sk), PX(2.2 * sk), PX(18 * sk), s * PX(15.8 * sk)));
+        head.add(mesh(GEO.sphere, mHairGray, PX(6.8 * sk), PX(5.8 * sk), PX(5.2 * sk), PX(9 * sk), PX(15 * sk), s * PX(14.0 * sk)));
+      }
+      head.add(mesh(GEO.sphere, mHairGray, PX(8 * sk), PX(6 * sk), PX(13.6 * sk), PX(14.5 * sk), PX(14 * sk), 0));
+      glasses = new T.Group();
+      glasses.position.set(-PX(17.4 * sk), PX(10.4 * sk), 0);
+      for (const s of [-1, 1]) {
+        const rimG = mesh(GEO.torusHi, mDark, PX(4.9 * sk), PX(4.9 * sk), PX(1.4 * sk), 0, 0, s * PX(6.3 * sk));
+        rimG.rotation.y = Math.PI / 2; glasses.add(rimG);
+      }
+      glasses.add(mesh(GEO.box, mDark, PX(1.3), PX(1.3), PX(3.4), 0, PX(0.8), 0)); // nose bridge
+      head.add(glasses);
+    } else if (isRunner) {
+      // Pole Vaulter: 1980s flowing chestnut-brown mullet hair (sits neatly above his red-white headband!)
+      head.add(mesh(GEO.sphere, mHairBrown, PX(15 * sk), PX(8.5 * sk), PX(16 * sk), PX(4 * sk), PX(29 * sk), 0));
+      for (let i = 0; i < 4; i++) {
+        const lock = mesh(GEO.capsule, mHairBrown, PX(4.5 * sk), PX(16 * sk), PX(4.5 * sk),
+          PX((16 + (i % 2) * 3) * sk), PX(12 * sk), (i - 1.5) * PX(6.5 * sk));
+        lock.rotation.z = 0.28; head.add(lock);
+      }
+    } else if (isDigger) {
+      // Digger Zombie: thick bushy brown miner's mustache snug across upper lip!
+      for (const s of [-1, 1]) {
+        const stache = mesh(GEO.capsule, mHairBrown, PX(3.0 * sk), PX(7.2 * sk), PX(3.2 * sk), -PX(16.0 * sk), PX(1.2 * sk), s * PX(5.0 * sk));
+        stache.rotation.x = s * (Math.PI * 0.5 - 0.28);
+        head.add(stache);
+      }
+    } else if (!isBrute && !t.headArmor) {
+      // Iconic PvZ Browncoat: 4 short limp wispy hairs swept softly back on his bald green dome!
+      for (let i = 0; i < 4; i++) {
+        const strand = mesh(GEO.capsule, mDark, PX(0.95), PX(5.5 + (i % 2) * 1.5), PX(0.95),
+          PX((i - 1.5) * 3.8 + 2), PX(30.5 * sk), (i - 1.5) * PX(3.0));
+        strand.rotation.z = -1.05 - (i % 2) * 0.18;  // swept gently backward (+X), never sticking straight up!
+        strand.rotation.x = (i - 1.5) * 0.18;
+        head.add(strand);
+      }
+    }
+
     // head armour / headwear
     let headProp = null;
     for (const pid of t.props) {
       if (HEAD_PROP_IDS[pid]) headProp = ZPROP3D[pid](head, M_, MK_);
     }
     torso.add(head);
-    // head carries a global size bump (and takes its headwear with it)
     head.scale.setScalar(1.08);
 
     /* ---------------- held props ---------------- */
@@ -1797,19 +2766,10 @@
     for (const pid of ['screen', 'paper', 'pole', 'pick', 'flag']) {
       if (t.props.includes(pid)) held = ZPROP3D[pid](g, M_, MK_);
     }
-    // The held-prop builders only RETURN their group — unlike the head props
-    // they never g.add() it themselves, so without this line the door (and
-    // paper/pole/flag) floated as an orphan: visible-flagged but never in
-    // the scene graph, therefore never rendered.
     if (held) g.add(held);
 
     g.add(torso);
     g.scale.setScalar(t.scale * 1.07);
-    /* Shadow culling. The detailed build has ~118 meshes per zombie, and every
-       casting mesh costs a second draw call in the shadow pass as well as one
-       in the main pass — 9 zombies went from ~600 to ~1600 calls a frame.
-       Anything smaller than PX(6) (teeth, pupils, buttons, hair clumps, finger
-       tips) contributes nothing at shadow-map resolution, so it stops casting. */
     g.traverse(o => {
       if (!o.isMesh) return;
       const gm = o.geometry;
@@ -1820,12 +2780,9 @@
     g.traverse(o => { if (o.userData && o.userData.noShadow) o.castShadow = false; });
 
     return {
-      group: g, mats, torso, head, legL, legR, armL, armR,
-      kneeL: legLc.knee, kneeR: legRc.knee, footL: legLc.foot, footR: legRc.foot,
-      elbowL: armLc.elbow, elbowR: armRc.elbow, handL: armLc.hand, handR: armRc.hand,
-      // WORLD-unit segment lengths: plant() compares these against hipY, so
-      // they must carry the same px→wu conversion or the body is launched 50
-      // world units into the sky (the first build did exactly that)
+      group: g, mats, torso, head, jaw, glasses, scleraMat,
+      legL, legR, kneeL: legLc.knee, kneeR: legRc.knee, footL: legLc.foot, footR: legRc.foot,
+      armL, armR, elbowL: armLc.elbow, elbowR: armRc.elbow, handL: armLc.hand, handR: armRc.hand,
       thigh: PX(THIGH), shin: PX(SHIN), ankle: PX(ANKLE),
       headProp, held, baseSkin: L.skin,
       hipY, shoY, spec: t,
@@ -1954,8 +2911,16 @@
     heldMelon.castShadow = true;
     arm.add(heldMelon);
 
+    // held iron shell in scoop (shown when Iron Munition is armed)
+    const heldIron = new T.Mesh(GEO.iron, toon(0x475161));
+    heldIron.scale.setScalar(PX(16.5));
+    heldIron.position.set(PX(60), PX(6), 0);
+    heldIron.castShadow = true;
+    heldIron.visible = false;
+    arm.add(heldIron);
+
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { group: g, arm, heldMelon, mats };
+    return { group: g, arm, heldMelon, heldIron, mats };
   }
 
   function buildTombstoneModel(dmg) {
@@ -2000,12 +2965,20 @@
   const _ray = new T.Raycaster();
   const _ndc = new T.Vector2();
   const _ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  R3.pointerToU = function (mx, my) {
+  R3.pointerToBoard = function (mx, my) {
     _ndc.set((mx / 1280) * 2 - 1, -(my / 720) * 2 + 1);
     _ray.setFromCamera(_ndc, R3.camera);
     const hit = new T.Vector3();
     if (!_ray.ray.intersectPlane(_ground, hit)) return null;
-    return hit.x / COL_W3D + 4.5;
+    const u = hit.x / COL_W3D + 4.5;
+    const rawRow = hit.z / LANE_D3D + 1.5;
+    const row = Math.max(0, Math.min(3, Math.round(rawRow)));
+    const onBoard = u >= -1.15 && u <= 11.1 && rawRow >= -0.65 && rawRow <= 3.65;
+    return { u, row, onBoard };
+  };
+  R3.pointerToU = function (mx, my) {
+    const b = R3.pointerToBoard(mx, my);
+    return b ? b.u : null;
   };
 
   /* ================= ANIM HELPERS ================= */
@@ -2037,7 +3010,10 @@
     const b = spec.build;
     let headProp = model.headProp, held = model.held;
     if (headProp && !model._hpBase) model._hpBase = headProp.rotation.clone();
-    if (held && !model._heldBase) model._heldBase = held.rotation.clone();
+    if (held && !model._heldBase) {
+      model._heldBase = held.rotation.clone();
+      model._heldPosBase = held.position.clone();
+    }
 
     // base transform — a slight yaw turns the face toward the camera, so
     // we read eyes and grin instead of a pure profile (the PvZ framing)
@@ -2062,6 +3038,13 @@
       model.elbowL.rotation.set(0, 0, 0); model.elbowR.rotation.set(0, 0, 0);
       model.handL.rotation.set(0, 0, 0); model.handR.rotation.set(0, 0, 0);
     }
+    if (model.jaw) model.jaw.rotation.set(0, 0, 0);
+    if (model.glasses) {
+      if (!model._glBase) model._glBase = model.glasses.position.clone();
+      model.glasses.position.copy(model._glBase);
+      model.glasses.rotation.set(0, 0, 0);
+    }
+    if (model.scleraMat) model.scleraMat.color.setHex(0xfaf8f2);
     group.rotation.set(0, YAW, 0);
     group.position.y = 0;
     let opacity = 1;
@@ -2079,12 +3062,258 @@
         model.thigh * Math.cos(hip) + model.shin * Math.cos(hip + kn) + model.ankle * Math.cos(hip + kn + fo);
       const dL = drop(legL.rotation.z, model.kneeL.rotation.z, model.footL.rotation.z);
       const dR = drop(legR.rotation.z, model.kneeR.rotation.z, model.footR.rotation.z);
-      return (Math.max(dL, dR) - model.hipY) + (extra || 0);
+      return (Math.max(dL, dR) - model.hipY) * (model.innerS || 1) + (extra || 0);
     };
 
-    // headwear follows the helmet flag; held gear follows the front-armour flag
+    // helper to pose the boss's articulated hands (relaxed / open / fist / thumbsup / point / ok)
+    const setBossHand = (rig, mode) => {
+      if (!rig) return;
+      const s = rig.side;
+      if (mode === 'thumbsup') {
+        rig.index.rotation.set(s * 1.55, 0, 0);
+        rig.fingers.rotation.set(s * 1.62, 0, 0);
+        rig.thumb.rotation.set(-s * 0.15, 0, -0.58);
+      } else if (mode === 'ok') {
+        // Signature "tremendous / believe me" OK-pinch: thumb & index pinched, other 3 fingers fanned!
+        rig.index.rotation.set(s * 0.92, 0, -0.25);
+        rig.thumb.rotation.set(s * 0.62, 0, 0.25);
+        rig.fingers.rotation.set(-s * 0.12, 0, 0.18);
+      } else if (mode === 'fist') {
+        rig.index.rotation.set(s * 1.48, 0, 0);
+        rig.fingers.rotation.set(s * 1.56, 0, 0);
+        rig.thumb.rotation.set(s * 0.65, 0, 0.35);
+      } else if (mode === 'point') {
+        rig.index.rotation.set(0, 0, -0.05);
+        rig.fingers.rotation.set(s * 1.56, 0, 0);
+        rig.thumb.rotation.set(s * 0.55, 0, 0.20);
+      } else if (mode === 'open') {
+        rig.index.rotation.set(s * 0.06, 0, 0);
+        rig.fingers.rotation.set(s * 0.08, 0, 0);
+        rig.thumb.rotation.set(-s * 0.25, 0, -0.25);
+      } else {
+        rig.index.rotation.set(s * 0.26, 0, 0);
+        rig.fingers.rotation.set(s * 0.36, 0, 0);
+        rig.thumb.rotation.set(s * 0.16, 0, 0.08);
+      }
+    };
+    if (model.handRigL) {
+      setBossHand(model.handRigL, 'relax');
+      setBossHand(model.handRigR, 'relax');
+    }
+    if (model.tieGroup) model.tieGroup.rotation.set(0, 0, 0);
+
+    /* ---- SHARED BOSS SIGNATURE MOVES (works BOTH while standing AND while walking!) ----
+       Layers YMCA dance, accordion hands, OK-pinch monologue, double thumbs-up,
+       rally crowd-pointing, and outrage howl cleanly onto his upper body so he
+       keeps dancing and gesturing as he marches across the garden! */
+    const applyBossMoves = (walking) => {
+      if (!model.isBoss) return;
+      if (z.gripeK > 0.02) {
+        // the HOWL: both arms flung skyward & shaking in outrage
+        const k = Math.min(1, z.gripeK * 1.6);
+        const shake = Math.sin(time * 27) * 0.14 * k;
+        armL.rotation.set((-2.45 + shake) * k + armL.rotation.x * (1 - k), -0.25 * k, -0.35 * k);
+        armR.rotation.set((2.45 - shake) * k + armR.rotation.x * (1 - k), 0.25 * k, -0.35 * k);
+        if (model.elbowL) { model.elbowL.rotation.z = -0.45 * k; model.elbowR.rotation.z = -0.45 * k; }
+        setBossHand(model.handRigL, 'open');
+        setBossHand(model.handRigR, 'open');
+        head.rotation.z = (0.28 + shake * 0.5) * k;
+        torso.rotation.z += 0.08 * k;
+        return;
+      }
+      if (!z.idleKind) return;
+      const t = z.idleT || 0;
+      const dur = z.idleDur || 3.4;
+      const env = clamp01(t / 0.20) * clamp01((dur - t) / 0.25);
+
+      if (z.idleKind === 'accordion') {
+        // Signature accordion hands: open palms facing each other in front of
+        // chest/tie, pumping wide apart and back together in brisk speech rhythm!
+        const pump = Math.sin(t * 7.8) + 0.18 * Math.sin(t * 23.4);
+        const lx = -0.20 - pump * 0.28, ly = -0.34 + pump * 0.48, lz = -0.30;
+        const rx =  0.20 + pump * 0.28, ry =  0.34 - pump * 0.48, rz = -0.30;
+        armL.rotation.set(armL.rotation.x * (1 - env) + lx * env, armL.rotation.y * (1 - env) + ly * env, armL.rotation.z * (1 - env) + lz * env);
+        armR.rotation.set(armR.rotation.x * (1 - env) + rx * env, armR.rotation.y * (1 - env) + ry * env, armR.rotation.z * (1 - env) + rz * env);
+        if (model.elbowL) {
+          model.elbowL.rotation.z = model.elbowL.rotation.z * (1 - env) + (-1.52 + pump * 0.20) * env;
+          model.elbowR.rotation.z = model.elbowR.rotation.z * (1 - env) + (-1.52 + pump * 0.20) * env;
+        }
+        if (model.handL) { model.handL.rotation.set(0, 0, 0.14 * env); model.handR.rotation.set(0, 0, 0.14 * env); }
+        setBossHand(model.handRigL, 'open');
+        setBossHand(model.handRigR, 'open');
+        head.rotation.z += (-0.04 + pump * 0.09) * env;
+        head.rotation.y += Math.sin(t * 2.3) * 0.20 * env;
+        torso.rotation.z += (0.03 + pump * 0.025) * env;
+        if (model.tieGroup) model.tieGroup.rotation.z -= (0.04 + Math.abs(pump) * 0.05) * env;
+      } else if (z.idleKind === 'okpinch') {
+        // Famous "Tremendous / Believe Me" OK-finger pinch & alternating rally chops!
+        const ch = Math.sin(t * 7.2);
+        const alt = Math.sin(t * 3.6);
+        const lUp = Math.max(0, ch), rUp = Math.max(0, -ch);
+        armL.rotation.set(-0.24 * env, (-0.28 + alt * 0.18) * env, (-0.34 - lUp * 0.34) * env);
+        armR.rotation.set( 0.24 * env, ( 0.28 + alt * 0.18) * env, (-0.34 - rUp * 0.34) * env);
+        if (model.elbowL) {
+          model.elbowL.rotation.z = (-1.74 - lUp * 0.22) * env;
+          model.elbowR.rotation.z = (-1.74 - rUp * 0.22) * env;
+        }
+        if (model.handL) { model.handL.rotation.set(0, 0, (0.28 + lUp * 0.18) * env); model.handR.rotation.set(0, 0, (0.28 + rUp * 0.18) * env); }
+        setBossHand(model.handRigL, 'ok');
+        setBossHand(model.handRigR, 'ok');
+        torso.rotation.y += -ch * 0.14 * env;
+        head.rotation.y += Math.sin(t * 2.1) * 0.24 * env;
+        head.rotation.z += (-0.05 - Math.abs(ch) * 0.06) * env;
+        if (model.tieGroup) model.tieGroup.rotation.x += ch * 0.10 * env;
+      } else if (z.idleKind === 'thumbs') {
+        // Enthusiastic Double Thumbs-Up rally bounce & smug crowd scan!
+        const bop = Math.abs(Math.sin(t * 6.2));
+        const sway = Math.sin(t * 3.1);
+        armL.rotation.set((-0.28 - bop * 0.08) * env, (-0.12 + sway * 0.14) * env, (-0.26 - bop * 0.26) * env);
+        armR.rotation.set(( 0.28 + bop * 0.08) * env, ( 0.12 + sway * 0.14) * env, (-0.26 - bop * 0.26) * env);
+        if (model.elbowL) {
+          model.elbowL.rotation.z = (-1.92 - bop * 0.14) * env;
+          model.elbowR.rotation.z = (-1.92 - bop * 0.14) * env;
+        }
+        if (model.handL) { model.handL.rotation.set(0, 0, 0.34 * env); model.handR.rotation.set(0, 0, 0.34 * env); }
+        setBossHand(model.handRigL, 'thumbsup');
+        setBossHand(model.handRigR, 'thumbsup');
+        torso.rotation.y += sway * 0.18 * env;
+        torso.rotation.z += (0.06 + bop * 0.04) * env;
+        head.rotation.y += sway * 0.26 * env;
+        head.rotation.z += (-0.06 - bop * 0.06) * env;
+      } else if (z.idleKind === 'point') {
+        // Classic Rally Crowd-Point & "You're Fired!" alternating finger jabs!
+        const jab = Math.max(0, Math.sin(t * 8.4));
+        const flip = Math.sin(t * 1.9) >= 0;
+        const pArm = flip ? armR : armL, oArm = flip ? armL : armR;
+        const pElb = flip ? model.elbowR : model.elbowL, oElb = flip ? model.elbowL : model.elbowR;
+        const pHand = flip ? model.handR : model.handL, oHand = flip ? model.handL : model.handR;
+        const pRig = flip ? model.handRigR : model.handRigL, oRig = flip ? model.handRigL : model.handRigR;
+        const sP = flip ? -1 : 1;
+        pArm.rotation.set((-sP * 0.24) * env, (sP * 0.12 + Math.sin(t * 2.5) * 0.18) * env, (-1.18 - jab * 0.24) * env);
+        oArm.rotation.set((sP * 0.22) * env, (-sP * 0.28) * env, (-0.24 - jab * 0.18) * env);
+        if (pElb) { pElb.rotation.z = (-0.26 + jab * 0.14) * env; oElb.rotation.z = (-1.72) * env; }
+        if (pHand) { pHand.rotation.set(0, -sP * 0.25 * env, -0.14 * env); oHand.rotation.set(0, 0, 0.22 * env); }
+        setBossHand(pRig, 'point');
+        setBossHand(oRig, 'fist');
+        torso.rotation.y += (-sP * 0.20) * env;
+        head.rotation.y += (sP * 0.22) * env;
+        head.rotation.z += (-0.04 - jab * 0.07) * env;
+      } else if (z.idleKind === 'ymca') {
+        /* ==============================================================
+           THE ICONIC AWKWARD TRUMP YMCA RALLY DANCE (~126 BPM)
+           Plays seamlessly BOTH while standing (with stubborn wide flat-
+           footed knee bounces) AND while marching across the lawn!
+             1) Alternating double-fist piston pump ("pulling invisible ropes")
+             2) Parallel side-to-side double-fist shimmy across his chest
+             3) Stiff crowd-point jab toward the audience + low fist pump
+           ============================================================== */
+        const beat = t * (126 / 60) * Math.PI;
+        const snappy = ph => Math.sin(ph) + 0.24 * Math.sin(3 * ph);
+        const pL = snappy(beat);
+        const pR = -pL;
+        const bounce = Math.pow(Math.abs(Math.sin(beat)), 0.75);
+
+        const sm = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+        const pf = clamp01(t / Math.max(1.0, dur));
+        const wShimmy = sm(0.36, 0.42, pf) * (1 - sm(0.66, 0.72, pf));
+        const wPoint  = sm(0.68, 0.74, pf) * (1 - sm(0.90, 0.96, pf));
+        const wPump   = Math.max(0, 1 - wShimmy - wPoint);
+
+        const m1 = {
+          lZ: -0.26 - pL * 0.62,   rZ: -0.26 - pR * 0.62,
+          lX: -0.26,               rX: 0.26,
+          lY: -0.28 + pL * 0.24,   rY: 0.28 - pR * 0.24,
+          elL: -1.86 + pL * 0.36,  elR: -1.86 + pR * 0.36,
+          tY: -pL * 0.28,          tX: pL * 0.09,
+          tZ: 0.07 + bounce * 0.04,
+          hipZ: pL * PX(4.5),
+          hY: Math.sin(t * 1.55) * 0.24,
+          hZ: -0.06 - bounce * 0.055,
+          hX: -pL * 0.09,
+        };
+        const sw = snappy(beat * 0.88);
+        const m2 = {
+          lZ: -0.48 - Math.abs(sw) * 0.16, rZ: -0.48 - Math.abs(sw) * 0.16,
+          lX: -0.24 - sw * 0.20,           rX: 0.24 - sw * 0.20,
+          lY: -0.14 + sw * 0.64,           rY: 0.14 + sw * 0.64,
+          elL: -1.78,                      elR: -1.78,
+          tY: sw * 0.32,                   tX: -sw * 0.12,
+          tZ: 0.08 + bounce * 0.035,
+          hipZ: -sw * PX(6.0),
+          hY: -sw * 0.20,
+          hZ: -0.06 - bounce * 0.05,
+          hX: sw * 0.10,
+        };
+        const jab = Math.max(0, Math.sin(beat * 2));
+        const m3 = {
+          lZ: -0.26 - pL * 0.44,           rZ: -1.26 - jab * 0.20,
+          lX: -0.24,                       rX: 0.28,
+          lY: -0.28,                       rY: -0.10 + Math.sin(t * 3) * 0.12,
+          elL: -1.84 + pL * 0.26,          elR: -0.24 + jab * 0.14,
+          tY: 0.24,                        tX: -0.06,
+          tZ: 0.05 + bounce * 0.03,
+          hipZ: PX(2.6),
+          hY: -0.22,
+          hZ: -0.05 - jab * 0.08,
+          hX: 0.07,
+        };
+        const mix = k => m1[k] * wPump + m2[k] * wShimmy + m3[k] * wPoint;
+
+        armL.rotation.set(
+          armL.rotation.x * (1 - env) + mix('lX') * env,
+          armL.rotation.y * (1 - env) + mix('lY') * env,
+          armL.rotation.z * (1 - env) + mix('lZ') * env
+        );
+        armR.rotation.set(
+          armR.rotation.x * (1 - env) + mix('rX') * env,
+          armR.rotation.y * (1 - env) + mix('rY') * env,
+          armR.rotation.z * (1 - env) + mix('rZ') * env
+        );
+        if (model.elbowL) {
+          model.elbowL.rotation.z = model.elbowL.rotation.z * (1 - env) + mix('elL') * env;
+          model.elbowR.rotation.z = model.elbowR.rotation.z * (1 - env) + mix('elR') * env;
+        }
+        if (model.handL) {
+          model.handL.rotation.set(0, 0, 0.18 * env);
+          model.handR.rotation.set(0, wPoint > 0.45 ? 0.35 * env : 0, (wPoint > 0.45 ? -0.18 : 0.18) * env);
+        }
+        setBossHand(model.handRigL, 'fist');
+        setBossHand(model.handRigR, wPoint > 0.45 ? 'point' : 'fist');
+
+        // Stiff torso counter-twist & deadpan head nod (layered cleanly over walking stride too!)
+        torso.rotation.y = (walking ? torso.rotation.y * 0.35 : 0) + mix('tY') * env;
+        torso.rotation.x = mix('tX') * env;
+        torso.rotation.z = mix('tZ') * env;
+        torso.position.z = mix('hipZ') * (walking ? 0.65 : 1.0) * env;
+
+        head.rotation.y = mix('hY') * env;
+        head.rotation.z = mix('hZ') * env;
+        head.rotation.x = mix('hX') * env;
+
+        if (!walking) {
+          // Stubbornly planted flat-footed wide stance + tiny stiff knee bounce while standing!
+          const kb = (0.08 + 0.14 * bounce) * env;
+          legL.rotation.set(-0.09 * env, 0, -kb * 0.52);
+          legR.rotation.set(0.09 * env, 0, -kb * 0.48);
+          if (model.kneeL) {
+            model.kneeL.rotation.z = kb * 1.05;
+            model.kneeR.rotation.z = kb * 0.98;
+            model.footL.rotation.z = -kb * 0.52;
+            model.footR.rotation.z = -kb * 0.48;
+            group.position.y = plant();
+          }
+        }
+        if (model.tieGroup) {
+          model.tieGroup.rotation.x = (-mix('tY') * 0.45 + Math.sin(beat - 0.5) * 0.08) * env;
+          model.tieGroup.rotation.z = -(0.04 + bounce * 0.05) * env;
+        }
+      }
+    };
+
+    // headwear follows the helmet flag (non-armor headwear like Pole Vaulter's headband stays visible!)
     if (headProp) {
-      headProp.visible = !!z.helmet;
+      const alwaysWorn = !spec.headArmor;
+      headProp.visible = alwaysWorn || !!z.helmet;
       headProp.rotation.copy(model._hpBase);
       const dents = headProp.userData.dents;
       if (dents) {   // bucket: dents + tint + tilt — the armour is the health bar
@@ -2095,16 +3324,21 @@
         dents[2].visible = frac <= 0.4;
         // the whole bucket tilts further askew with every hit
         headProp.rotation.z = model._hpBase.z + (1 - frac) * 0.28;
-        // and the metal darkens as it beats in
+        // and the painted metal darkens as dents accumulate
         const tint = headProp.userData.tint;
-        if (tint) tint.color.setHex(0xb6bfc8).multiplyScalar(0.5 + 0.5 * frac);
+        if (tint) tint.color.setHex(0xffffff).multiplyScalar(0.55 + 0.45 * frac);
       }
     }
     if (held) {
-      const alwaysCarried = !spec.frontArmor;      // flag zombie never drops it
+      const alwaysCarried = !spec.frontArmor;      // flag / pickaxe never drop
       held.visible = alwaysCarried || !!z.shield;
       held.rotation.copy(model._heldBase);
+      if (model._heldPosBase) held.position.copy(model._heldPosBase);
       held.scale.set(1, 1, 1);
+      if (held.userData && held.userData.cloth) {
+        // PvZ Flag Zombie: crimson brain banner waving briskly in the lawn breeze!
+        held.userData.cloth.rotation.y = Math.sin(time * 9.5 + s) * 0.28 + Math.sin(time * 16.2 + s) * 0.08;
+      }
       if (!alwaysCarried && spec.frontArmor.kind === 'pole' && z.poleBroken) {
         held.rotation.z = model._heldBase.z + 0.45;
         held.scale.set(1, 0.48, 1);
@@ -2130,104 +3364,202 @@
       group.position.y = (1 - k) * PX(60);
       opacity = k;
     } else if (state === 'hold') {
-      const br = Math.sin(time * 2.2 + s) * 0.03;
-      torso.scale.set(1 + br, 1 + br * 0.6, 1 + br);
-      torso.rotation.z = hunch + Math.sin(time * 1.1 + s) * 0.025;
-      torso.position.x = hipSetback;
-      torso.rotation.y = Math.sin(time * 0.6 + s) * 0.06;
-      armL.rotation.z = gg.base + Math.sin(time * 1.3 + s) * 0.09;
-      armR.rotation.z = (gg.baseB || gg.base) + Math.sin(time * 1.3 + s + 1) * 0.08;
-      armL.rotation.x = -0.19 - Math.sin(time * 1.1 + s) * 0.02;
-      armR.rotation.x = 0.19 + Math.sin(time * 1.1 + s + 1) * 0.02;
-      if (model.elbowL) {
-        model.elbowL.rotation.z = -0.30 - Math.sin(time * 1.3 + s) * 0.06;
-        model.elbowR.rotation.z = -0.26 - Math.sin(time * 1.3 + s + 1) * 0.06;
+      const br = Math.sin(time * 2.2 + s) * 0.024;
+      torso.scale.set(1 + br, 1 + br * 0.5, 1 + br);
+      if (model.isBoss) {
+        // Signature collectible-figurine idle stance: left arm relaxed by side,
+        // right arm raised in his confident vinyl THUMBS-UP (just like the reference!)
+        torso.rotation.z = 0.02 + Math.sin(time * 1.1 + s) * 0.015;
+        torso.position.x = 0;
+        torso.rotation.y = Math.sin(time * 0.65 + s) * 0.06;
+        armL.rotation.set(-0.08 - Math.sin(time * 1.1 + s) * 0.02, -0.05, -0.04 + Math.sin(time * 1.3 + s) * 0.03);
+        armR.rotation.set(0.24 + Math.sin(time * 1.1 + s) * 0.02, -0.10, -0.18 + Math.sin(time * 1.3 + s) * 0.04);
+        if (model.elbowL) {
+          model.elbowL.rotation.z = -0.14 - Math.sin(time * 1.3 + s) * 0.03;
+          model.elbowR.rotation.z = -1.92 - Math.sin(time * 1.3 + s) * 0.05;
+        }
+        if (model.handR) model.handR.rotation.set(0, 0, 0.35);
+        setBossHand(model.handRigL, 'relax');
+        setBossHand(model.handRigR, 'thumbsup');
+        head.position.y = model.headY + Math.sin(time * 2.2 + s) * PX(0.5);
+        head.rotation.set(Math.sin(time * 1.2 + s) * 0.03, Math.sin(time * 0.7 + s) * 0.09, -0.02 + Math.sin(time * 0.9 + s) * 0.02);
+        legL.rotation.set(-0.03, 0, -0.02);
+        legR.rotation.set(0.03, 0, 0.02);
+        if (model.kneeL) {
+          model.kneeL.rotation.z = 0.03;
+          model.kneeR.rotation.z = 0.04;
+          model.footL.rotation.z = -0.01;
+          model.footR.rotation.z = -0.02;
+          group.position.y = plant();
+        }
+        if (model.tieGroup) model.tieGroup.rotation.x = Math.sin(time * 1.3 + s) * 0.02;
+      } else {
+        const zt = z.type;
+        torso.rotation.z = hunch + Math.sin(time * 1.1 + s) * 0.025;
+        torso.position.x = hipSetback;
+        torso.rotation.y = Math.sin(time * 0.6 + s) * 0.06;
+        armL.rotation.z = gg.base + Math.sin(time * 1.3 + s) * 0.09;
+        armR.rotation.z = (gg.baseB || gg.base) + Math.sin(time * 1.3 + s + 1) * 0.08;
+        armL.rotation.x = -0.19 - Math.sin(time * 1.1 + s) * 0.02;
+        armR.rotation.x = 0.19 + Math.sin(time * 1.1 + s + 1) * 0.02;
+        if (model.elbowL) {
+          model.elbowL.rotation.z = -0.30 - Math.sin(time * 1.3 + s) * 0.06;
+          model.elbowR.rotation.z = -0.26 - Math.sin(time * 1.3 + s + 1) * 0.06;
+          model.handL.rotation.z = 0.24; model.handR.rotation.z = 0.24;
+        }
+        head.rotation.z = Math.sin(time * 0.9 + s) * 0.05;
+        head.position.y = (model.headY === undefined ? PX(42) : model.headY)
+          + Math.sin(time * 2.2 + s) * PX(0.8);
+        head.rotation.x = 0.06 + Math.sin(time * 1.5 + s * 2) * 0.07;
+        head.rotation.y = Math.sin(time * 0.7 + s * 1.3) * 0.10;
+        if (model.jaw) model.jaw.rotation.z = 0.08 + Math.abs(Math.sin(time * 2.1 + s)) * 0.14 * (gg.jaw || 1);
+        // Character-specific PvZ idle poses
+        if (zt === 'newspaper' && z.shield) {
+          armL.rotation.set(-0.34, -0.18, -0.92); armR.rotation.set(0.34, 0.18, -0.92);
+          if (model.elbowL) { model.elbowL.rotation.z = -0.78; model.elbowR.rotation.z = -0.78; }
+          head.rotation.z = 0.18 + Math.sin(time * 1.8 + s) * 0.04;
+          if (held) held.rotation.z = model._heldBase.z + Math.sin(time * 2.6 + s) * 0.03;
+        } else if (zt === 'shieldy' && z.shield) {
+          armL.rotation.set(-0.44, -0.12, -0.82); armR.rotation.set(0.44, 0.12, -0.82);
+          if (model.elbowL) { model.elbowL.rotation.z = -0.68; model.elbowR.rotation.z = -0.68; }
+        } else if (zt === 'runner' && z.shield && !z.vaulted) {
+          torso.rotation.z = hunch + 0.14;
+          armL.rotation.set(-0.18, -0.10, -0.76); armR.rotation.set(0.26, 0.12, -0.46);
+          if (model.elbowL) { model.elbowL.rotation.z = -0.82; model.elbowR.rotation.z = -0.92; }
+        } else if (zt === 'flag') {
+          armL.rotation.set(-0.22, 0, -1.48 + Math.sin(time * 2.2 + s) * 0.06);
+          if (model.elbowL) model.elbowL.rotation.z = -0.48;
+        } else if (zt === 'brute') {
+          torso.rotation.z = hunch + 0.16;
+          armL.rotation.set(-0.48, 0, -0.64); armR.rotation.set(0.48, 0, -0.64);
+          if (model.elbowL) { model.elbowL.rotation.z = -1.05; model.elbowR.rotation.z = -1.05; }
+        } else if (zt === 'digger') {
+          armL.rotation.set(-0.34, 0, -0.86 + Math.sin(time * 2.2 + s) * 0.08);
+          if (model.elbowL) model.elbowL.rotation.z = -0.72;
+        }
+        legL.rotation.z = -0.08; legR.rotation.z = 0.10;
+        if (model.kneeL) {
+          const wsh = Math.sin(time * 1.1 + s);
+          model.kneeL.rotation.z = 0.10 + 0.03 * wsh; model.kneeR.rotation.z = 0.14 - 0.03 * wsh;
+          model.footL.rotation.z = -0.04 * wsh; model.footR.rotation.z = 0.05 * wsh;
+          group.position.y = plant(Math.abs(Math.sin(time * 2.2 + s)) * PX(0.9));
+        } else group.position.y = idle * PX(1.2);
       }
-      head.rotation.z = Math.sin(time * 0.9 + s) * 0.05;
-      // headY comes from the model: the walker's head is authored at PX(42) so
-      // this used to be a no-op for him — but it silently yanked the BOSS's
-      // (smaller, lower) head down by 14px on every idle frame.
-      head.position.y = (model.headY === undefined ? PX(42) : model.headY)
-        + Math.sin(time * 2.2 + s) * PX(0.8);
-      head.rotation.x = Math.sin(time * 1.5 + s * 2) * 0.06;
-      head.rotation.y = Math.sin(time * 0.7 + s * 1.3) * 0.10;
-      legL.rotation.z = -0.08; legR.rotation.z = 0.10;
-      if (model.kneeL) {
-        const wsh = Math.sin(time * 1.1 + s);
-        model.kneeL.rotation.z = 0.10 + 0.03 * wsh; model.kneeR.rotation.z = 0.14 - 0.03 * wsh;
-        model.footL.rotation.z = -0.04 * wsh; model.footR.rotation.z = 0.05 * wsh;
-        group.position.y = plant(Math.abs(Math.sin(time * 2.2 + s)) * PX(0.9));
-      } else group.position.y = idle * PX(1.2);
-      // ---- the boss's idle bits: accordion hands, the YMCA (game.js rolls
-      // the schedule; this only poses). A hit clears idleKind and the
-      // standard hold pose flows straight back.
-      if (z.gripeK > 0.02) {
-        // the HOWL: both arms flung skyward, shaking — the body shows the rage
-        const k = Math.min(1, z.gripeK * 1.6);
-        const shake = Math.sin(time * 27) * 0.12 * k;
-        armL.rotation.z = (-2.35 + shake) * k + armL.rotation.z * (1 - k);
-        armR.rotation.z = (2.4 - shake) * k + armR.rotation.z * (1 - k);
-        armL.rotation.x = -0.3 * k; armR.rotation.x = -0.3 * k;
-        head.rotation.x = -0.25 * k;
-        head.rotation.z += shake * 0.8;
-      } else if (z.idleKind === 'accordion') {
-        const pump = Math.sin(z.idleT * 8.5);
-        armL.rotation.z = -1.14 + pump * 0.24; armL.rotation.x = -0.42;
-        armR.rotation.z = -1.2 - pump * 0.24; armR.rotation.x = -0.42;
-        if (model.elbowL) { model.elbowL.rotation.z = -0.85 - pump * 0.35; model.elbowR.rotation.z = -0.85 + pump * 0.35; }
-        head.rotation.z += pump * 0.09;
-        torso.rotation.z += pump * 0.03;
-      } else if (z.idleKind === 'ymca') {
-        const letter = Math.floor(z.idleT / 0.85) % 4;
-        const bop = Math.sin(z.idleT * 10) * 0.09;
-        // Y — high V · M — hands at the hat · C — swept to one side · A — dome.
-        // MIRRORED vs the canvas painter: three.js +z on armL lifts it, where
-        // the 2D rig needs negative — prove the sign with a probe, not hope.
-        const set = letter === 0 ? [2.55, -2.55]
-          : letter === 1 ? [2.9, -2.9]
-          : letter === 2 ? [2.1, -2.6]
-          : [3.0, -3.0];
-        armL.rotation.z = set[0] + bop;
-        armR.rotation.z = set[1] - bop;
-        if (model.elbowL) { model.elbowL.rotation.z = -0.5 - bop * 0.4; model.elbowR.rotation.z = -0.5 + bop * 0.4; }
-        head.rotation.z += bop * 0.7;
-        group.position.y += Math.abs(Math.sin(z.idleT * 5)) * PX(2.2);
-      }
+      // ---- the boss's signature moves (YMCA, accordion, OK-pinch, thumbs-up, crowd-point, howl)
+      applyBossMoves(false);
     } else if (state === 'walk') {
       const ph = z.walkPhase;
       const s1 = Math.sin(ph), c1 = Math.cos(ph);
       const kn = gg.knee === undefined ? 0.55 : gg.knee;
-      legL.rotation.z = s1 * gg.step; legR.rotation.z = -s1 * gg.step;
+      const stepScale = model.isBoss ? 0.62 : 1.0;
+      legL.rotation.z = s1 * gg.step * stepScale; legR.rotation.z = -s1 * gg.step * stepScale;
       if (model.kneeL) {
-        // the knee bends through the AIRBORNE half of each leg's own cycle:
-        // legL swings forward while cos(ph) < 0, and that is when its heel has
-        // to come up. Both knees keep a permanent slight bend — a zombie that
-        // locks its knees marches like a soldier, which is the wrong read.
         const kbL = Math.max(0, -c1), kbR = Math.max(0, c1);
-        model.kneeL.rotation.z = 0.14 + kbL * kn * 1.5;
-        model.kneeR.rotation.z = 0.14 + kbR * kn * 1.5;
-        model.footL.rotation.z = 0.30 * kbL - 0.32 * Math.max(0, c1);   // toe-off / heel-strike
-        model.footR.rotation.z = 0.30 * kbR - 0.32 * Math.max(0, -c1);
+        model.kneeL.rotation.z = 0.12 + kbL * kn * (model.isBoss ? 0.85 : 1.5);
+        model.kneeR.rotation.z = 0.12 + kbR * kn * (model.isBoss ? 0.85 : 1.5);
+        model.footL.rotation.z = 0.28 * kbL - 0.28 * Math.max(0, c1);
+        model.footR.rotation.z = 0.28 * kbR - 0.28 * Math.max(0, -c1);
       }
-      armL.rotation.z = gg.base + Math.sin(ph + Math.PI) * gg.arm;
-      armR.rotation.z = (gg.baseB || gg.base) + Math.sin(ph) * gg.arm * 0.75;
-      /* arms SPLAY away from the torso. Without it both forearms converge in
-         front of the chest and, from the 3/4 game camera, tangle into one
-         blob — the silhouette has to keep two arms readable. */
-      const splay = 0.20 + 0.05 * Math.sin(ph);
-      armL.rotation.x = -splay; armR.rotation.x = splay;
-      if (model.elbowL) {
-        const eL = 0.24 + 0.40 * Math.max(0, Math.sin(ph + Math.PI * 1.5));
-        const eR = 0.20 + 0.36 * Math.max(0, Math.sin(ph + Math.PI * 0.5));
-        model.elbowL.rotation.z = -eL; model.elbowR.rotation.z = -eR;
+      if (model.isBoss) {
+        // Confident heavy executive stride — and layers YMCA / accordion / Trump moves while walking!
+        armL.rotation.set(-0.15, -0.06, -0.08 + Math.sin(ph + Math.PI) * 0.34);
+        armR.rotation.set(0.15, 0.06, -0.08 + Math.sin(ph) * 0.34);
+        if (model.elbowL) {
+          model.elbowL.rotation.z = -0.26 - Math.max(0, Math.sin(ph + Math.PI)) * 0.24;
+          model.elbowR.rotation.z = -0.26 - Math.max(0, Math.sin(ph)) * 0.24;
+        }
+        torso.rotation.z = 0.04 + s1 * 0.03;
+        torso.position.x = 0;
+        torso.rotation.y = -s1 * 0.11;
+        head.position.y = model.headY;
+        head.rotation.set(Math.sin(ph * 2) * 0.03, Math.sin(ph + 0.5) * 0.08, -0.03 + Math.sin(ph * 2) * 0.03);
+        if (model.tieGroup) {
+          model.tieGroup.rotation.x = s1 * 0.11;
+          model.tieGroup.rotation.z = -(0.03 + Math.abs(s1) * 0.04);
+        }
+        applyBossMoves(true);
+        group.position.y = plant(Math.abs(s1) * PX(gg.bob * 0.22));
+      } else {
+        const zt = z.type;
+        // Iconic PvZ asymmetric zombie drag-step for classic Browncoats (one leg drags stiffer!)
+        if (zt === 'shambler' || zt === 'conehead' || zt === 'bucket') {
+          legR.rotation.z *= 0.72;
+          if (model.kneeR) model.kneeR.rotation.z *= 0.55;
+        }
+        armL.rotation.z = gg.base + Math.sin(ph + Math.PI) * gg.arm;
+        armR.rotation.z = (gg.baseB || gg.base) + Math.sin(ph) * gg.arm * 0.75;
+        const splay = 0.20 + 0.05 * Math.sin(ph);
+        armL.rotation.x = -splay; armR.rotation.x = splay;
+        if (model.elbowL) {
+          const eL = 0.24 + 0.40 * Math.max(0, Math.sin(ph + Math.PI * 1.5));
+          const eR = 0.20 + 0.36 * Math.max(0, Math.sin(ph + Math.PI * 0.5));
+          model.elbowL.rotation.z = -eL; model.elbowR.rotation.z = -eR;
+          model.handL.rotation.z = 0.26; model.handR.rotation.z = 0.26; // classic slack drooping PvZ zombie hands
+        }
+        torso.rotation.z = hunch + s1 * gg.sway;
+        torso.rotation.x = s1 * 0.065;                // side-to-side zombie lurch
+        torso.position.x = hipSetback;
+        torso.rotation.y = -s1 * 0.14;                // shoulders counter the hips
+        head.rotation.z = Math.sin(ph * 2 + 0.5) * 0.055;
+        head.rotation.y = Math.sin(ph + 0.7) * 0.10;  // the head LAGS the shoulders
+        head.rotation.x = 0.07 + Math.sin(ph * 2 + 1.9) * 0.08;
+        if (model.jaw) model.jaw.rotation.z = 0.10 + Math.abs(Math.sin(ph * 0.8 + s)) * 0.16 * (gg.jaw || 1);
+
+        // Character-specific PvZ walk & run animations!
+        if (zt === 'newspaper' && z.shield) {
+          // Hunched grandpa slowly shuffling while peering OVER "THE DAILY ZOMBIE"
+          armL.rotation.set(-0.34, -0.18, -0.92 + s1 * 0.05);
+          armR.rotation.set(0.34, 0.18, -0.92 - s1 * 0.05);
+          if (model.elbowL) { model.elbowL.rotation.z = -0.78; model.elbowR.rotation.z = -0.78; }
+          head.rotation.z = 0.18 + Math.sin(ph * 2) * 0.04;
+          if (held) {
+            held.rotation.z = model._heldBase.z + Math.sin(time * 4.2 + s) * 0.035;
+            if (model._heldPosBase) held.position.y = model._heldPosBase.y + Math.abs(s1) * PX(2.0);
+          }
+        } else if (zt === 'shieldy' && z.shield) {
+          // Screen Door Zombie gripping both OUTER wooden rails of his screen door
+          armL.rotation.set(-0.44, -0.12, -0.82 + s1 * 0.04);
+          armR.rotation.set(0.44, 0.12, -0.82 - s1 * 0.04);
+          if (model.elbowL) { model.elbowL.rotation.z = -0.68; model.elbowR.rotation.z = -0.68; }
+          if (held && model._heldPosBase) held.position.y = model._heldPosBase.y + Math.abs(s1) * PX(2.6);
+        } else if (zt === 'runner' && z.shield && !z.vaulted) {
+          // Pole Vaulting Zombie: fast lean-forward athletic track sprint holding horizontal pole
+          torso.rotation.z = hunch + 0.18 + s1 * 0.04;
+          armL.rotation.set(-0.18, -0.10, -0.78 + s1 * 0.12);
+          armR.rotation.set(0.28, 0.12, -0.46 - s1 * 0.12);
+          if (model.elbowL) { model.elbowL.rotation.z = -0.84; model.elbowR.rotation.z = -0.96; }
+          if (held && model._heldPosBase) {
+            held.position.y = model._heldPosBase.y + Math.sin(ph * 2) * PX(3.6);
+            held.rotation.z = model._heldBase.z + Math.sin(ph * 2) * 0.05;
+          }
+        } else if (zt === 'flag') {
+          // Flag Zombie: brisk march holding his pink-brain pennant high!
+          armL.rotation.set(-0.22, 0, -1.48 + s1 * 0.12);
+          if (model.elbowL) model.elbowL.rotation.z = -0.48;
+          if (held && model._heldPosBase) {
+            held.position.y = model._heldPosBase.y + Math.abs(s1) * PX(3.2);
+            held.rotation.z = model._heldBase.z + s1 * 0.07;
+          }
+        } else if (zt === 'brute') {
+          // Football Zombie: low hunched aggressive linebacker bull-rush (arms wide so #99 & facemask pop!)
+          torso.rotation.z = hunch + 0.18 + Math.abs(s1) * 0.05;
+          torso.rotation.x = -s1 * 0.09;
+          armL.rotation.set(-0.48, 0, -0.64 + Math.sin(ph + Math.PI) * 0.55);
+          armR.rotation.set(0.48, 0, -0.64 + Math.sin(ph) * 0.55);
+          if (model.elbowL) { model.elbowL.rotation.z = -1.05; model.elbowR.rotation.z = -1.05; }
+          if (model.jaw) model.jaw.rotation.z = 0.16 + Math.abs(s1) * 0.12;
+        } else if (zt === 'digger') {
+          // Digger Zombie: heavy stocky miner's waddle swinging his pickaxe
+          torso.rotation.x = s1 * 0.10;
+          armL.rotation.set(-0.34, 0, -0.86 + s1 * 0.30);
+          if (model.elbowL) model.elbowL.rotation.z = -0.72;
+          if (held) {
+            held.rotation.z = model._heldBase.z + s1 * 0.24;
+            if (model._heldPosBase) held.position.y = model._heldPosBase.y + Math.abs(s1) * PX(2.8);
+          }
+        }
+        group.position.y = plant(Math.abs(s1) * PX(gg.bob * 0.30));
       }
-      torso.rotation.z = hunch + s1 * gg.sway;
-      torso.position.x = hipSetback;
-      torso.rotation.y = -s1 * 0.14;                // shoulders counter the hips
-      head.rotation.z = Math.sin(ph * 2 + 0.5) * 0.055;
-      head.rotation.y = Math.sin(ph + 0.7) * 0.10;  // the head LAGS the shoulders
-      head.rotation.x = Math.sin(ph * 2 + 1.9) * 0.05;
-      group.position.y = plant(Math.abs(s1) * PX(gg.bob * 0.30));
     } else if (state === 'kneel') {
       legL.rotation.z = 0.95; legR.rotation.z = 1.15;
       if (model.kneeL) {
@@ -2281,10 +3613,148 @@
       opacity = k > 1.0 ? Math.max(0, 1 - (k - 1.0) / 0.6) : 1;
     }
 
-    // enraged newspaper zombie: lower head, arms pumping
-    if (z.angry) {
-      torso.rotation.z += 0.10;
-      head.rotation.z -= 0.10;
+    // enraged newspaper zombie: classic PvZ "?" shock tremor -> bloodshot furious grandpa sprint!
+    if (z.shockT > 0) {
+      const sh = Math.sin(time * 42) * 0.16;
+      torso.rotation.z -= 0.14;
+      head.rotation.z -= 0.16 + sh * 0.4;
+      head.rotation.y += sh;
+      armL.rotation.set(-0.92, 0, -1.35); armR.rotation.set(0.92, 0, -1.35);
+      if (model.elbowL) { model.elbowL.rotation.z = -0.85; model.elbowR.rotation.z = -0.85; }
+      if (model.jaw) model.jaw.rotation.z = 0.52;
+      if (model.glasses) { model.glasses.rotation.z = 0.22 + sh * 0.5; model.glasses.rotation.x = 0.18; }
+      if (model.scleraMat) model.scleraMat.color.setHex(0xffc2c2);
+    } else if (z.angry) {
+      const rp = z.walkPhase * 1.35;
+      torso.rotation.z += 0.16;
+      head.rotation.z -= 0.14;
+      armL.rotation.set(-0.34, 0, -1.08 + Math.sin(rp) * 0.82);
+      armR.rotation.set(0.34, 0, -1.08 - Math.sin(rp) * 0.82);
+      if (model.elbowL) { model.elbowL.rotation.z = -0.95; model.elbowR.rotation.z = -0.95; }
+      if (model.jaw) model.jaw.rotation.z = 0.38 + Math.abs(Math.sin(time * 18)) * 0.16;
+      if (model.glasses) model.glasses.rotation.x = 0.22;
+      if (model.scleraMat) model.scleraMat.color.setHex(0xff9898);
+    }
+
+    // PvZ Pole Vaulting Zombie: plants his pole into the turf and vaults cleanly overhead!
+    if (z.vaulting) {
+      const k = clamp01(z.vaultT || 0);
+      const arc = Math.sin(k * Math.PI);
+      group.position.y += arc * PX(86);
+      group.rotation.z += Math.sin((k - 0.35) * Math.PI) * 0.48;
+      legL.rotation.z = 0.85 * arc; legR.rotation.z = -0.72 * arc;
+      if (model.kneeL) {
+        model.kneeL.rotation.z = 1.25 * arc;
+        model.kneeR.rotation.z = 1.05 * arc;
+      }
+      armL.rotation.set(-0.30 * arc, 0, -1.85 * arc);
+      armR.rotation.set(0.30 * arc, 0, -1.55 * arc);
+      if (model.jaw) model.jaw.rotation.z = 0.34 * arc;
+      if (held) {
+        held.visible = true;
+        // Pole swings from horizontal down into the grass as he launches off it!
+        held.rotation.z = model._heldBase.z - k * 1.35;
+        if (model._heldPosBase) held.position.y = model._heldPosBase.y - arc * PX(42);
+      }
+    }
+
+    // PvZ Digger Zombie: underground burrowing (yellow helmet & headlamp bob above grass)
+    // and brief dizzy stars wobble upon popping out!
+    if (z.burrowing) {
+      group.position.y = -PX(104) + Math.sin(time * 28) * PX(4.5);
+      group.rotation.z += Math.sin(time * 24) * 0.14;
+      group.rotation.x = Math.cos(time * 20) * 0.10;
+    } else if (z.dizzyT > 0) {
+      const dk = clamp01(z.dizzyT / 0.95);
+      group.rotation.z += Math.sin(time * 9) * 0.18 * dk;
+      head.rotation.y += Math.sin(time * 13) * 0.34 * dk;
+      head.rotation.z += Math.cos(time * 11) * 0.22 * dk;
+      armL.rotation.x = -0.68 * dk; armR.rotation.x = 0.68 * dk;
+      if (model.jaw) model.jaw.rotation.z = 0.34 * dk;
+    }
+
+    // Donald Trump startled reaction + pronounced head flinch vs slight body flinch
+    if (model.isBoss) {
+      const st = clamp01((z.startledT || 0) / 0.65);
+      const fk = z.flinchT > 0 ? Math.sin(clamp01(z.flinchT / Math.max(0.05, z.flinchDur || 0.3)) * Math.PI) * (z.flinchAmp || 1) : 0;
+      // Restore normal squinting upper eyelid unless startled wide-eyed by a headshot!
+      if (model.eyelids && !(R3.donFall3d && R3.donFall3d.blinkOn)) {
+        const lidZ = st > 0.05 ? (-0.10 - 0.38 * Math.min(1, st * 1.4)) : -0.10;
+        for (const l of model.eyelids) l.rotation.z = lidZ;
+      }
+      if (z.flinchKind === 'head' && (fk > 0.01 || st > 0.01)) {
+        // PRONOUNCED HEADSHOT FLINCH + STARTLED FREEZE: head whips BACKWARD in shock,
+        // eyes snap wide open, torso recoils back, and both arms jerk up defensively!
+        const w = Math.max(fk, st * 0.72);
+        const shiver = Math.sin(time * 46) * 0.06 * st;
+        head.rotation.z -= 0.38 * fk + 0.14 * st + shiver;
+        head.rotation.y += Math.sin(time * 32) * 0.14 * fk;
+        torso.rotation.z -= 0.18 * fk + 0.07 * st;
+        torso.position.x += PX(8) * fk;
+        armL.rotation.set(-0.78 * w, -0.35 * w, -1.25 * w);
+        armR.rotation.set(0.78 * w, 0.35 * w, -1.25 * w);
+        if (model.elbowL) {
+          model.elbowL.rotation.z = -1.65 * w;
+          model.elbowR.rotation.z = -1.65 * w;
+        }
+        setBossHand(model.handRigL, 'open');
+        setBossHand(model.handRigR, 'open');
+        if (model.tieGroup) model.tieGroup.rotation.z -= 0.24 * fk;
+      } else if (z.flinchKind === 'body' && fk > 0.01) {
+        // SLIGHT BODY-SHOT FLINCH: subtle brief chest recoil only
+        torso.rotation.z -= 0.07 * fk;
+        head.rotation.z += 0.04 * fk;
+        torso.position.x += PX(2.5) * fk;
+      }
+
+      // ---- VISIBLE SHIMMERING GOLDEN DANCE INVINCIBILITY AURA ----
+      // Uses the single canonical z.isBossDancing() check so BOTH Stage 1 Don and
+      // Final Boss Don ALWAYS display the golden aura whenever invincible!
+      if (model.aura) {
+        const A = model.aura;
+        const dancing = typeof z.isBossDancing === 'function'
+          ? z.isBossDancing()
+          : !!(z.idleKind && (z.jumpT === undefined || z.jumpT >= 1) && (z.gripeK || 0) <= 0.02 &&
+              state !== 'die' && state !== 'glorydie' && state !== 'spawn');
+        if (dancing) {
+          const tA = z.idleT || 0;
+          const durA = z.idleDur || 3.4;
+          const envA = Math.max(0.45, clamp01(tA / 0.14) * clamp01((durA - tA) / 0.16));
+          const hitA = clamp01(z.auraHitFlash || 0);
+          const pulse = 0.88 + 0.12 * Math.sin(time * 8.5);
+          A.group.visible = true;
+          A.uniforms.uTime.value = time;
+          A.uniforms.uAlpha.value = envA * (0.94 * pulse);
+          A.uniforms.uHit.value = hitA;
+          A.ring1.rotation.z = 0.14 + Math.sin(time * 2.2) * 0.08;
+          A.ring1.rotation.y = time * 1.5;
+          A.ring2.rotation.z = -0.14 - Math.sin(time * 2.5) * 0.08;
+          A.ring2.rotation.y = -time * 1.7;
+          if (A.ring3) {
+            A.ring3.position.y = PX(z.magaOn ? 222 : 202);
+            A.ring3.rotation.z = 0.12 + Math.cos(time * 2.4) * 0.08;
+            A.ring3.rotation.y = time * 1.9;
+          }
+          A.ringMat.opacity = clamp01(envA * (0.64 * pulse + hitA * 0.36));
+          A.baseMat.opacity = clamp01(envA * (0.85 * pulse + hitA * 0.20));
+          A.base.scale.setScalar(1.0 + 0.08 * Math.sin(time * 7.0) + hitA * 0.16);
+          A.moteMat.opacity = clamp01(envA * (0.92 + hitA * 0.1));
+          for (let i = 0; i < A.motes.length; i++) {
+            const mt = A.motes[i];
+            const cycle = ((time * 0.55 + i * 0.1) % 1);
+            const ang = mt.phase + time * (1.1 + (i % 3) * 0.25);
+            mt.mesh.position.set(
+              Math.cos(ang) * mt.rad,
+              PX(18 + cycle * 238),
+              Math.sin(ang) * mt.rad
+            );
+            const sc = PX(14) * Math.sin(cycle * Math.PI) * (0.85 + 0.35 * Math.sin(time * 10 + i));
+            mt.mesh.scale.set(Math.max(0.01, sc), Math.max(0.01, sc), 1);
+          }
+        } else {
+          A.group.visible = false;
+        }
+      }
     }
 
     // hit flash
@@ -2340,7 +3810,7 @@
     // transparency only when needed
     const wantT = opacity < 0.999;
     for (const m of mats) {
-      m.transparent = wantT;
+      m.transparent = wantT || !!(m.userData && m.userData.keepTransparent);
       m.opacity = opacity;
     }
   }
@@ -2372,11 +3842,22 @@
     // LOW, whip forward and HIGH, settle. No snap: the power stroke is timed.
     arm.rotation.z = game.armAngle(p);
 
-    heldMelon.visible = p.holding && !p.dead;
+    const ironArmed = !!(game.heavySelected && game.ammo > 0);
+    const showAmmo = p.holding && !p.dead;
+    heldMelon.visible = showAmmo && !ironArmed;
+    if (model.heldIron) {
+      model.heldIron.visible = showAmmo && ironArmed;
+      if (showAmmo && ironArmed && model.heldIron.material.emissive) {
+        const ip = 0.45 + 0.35 * Math.sin(time * 9);
+        model.heldIron.material.emissive.setRGB(0.95 * ip, 0.42 * ip, 0.08 * ip);
+        model.heldIron.scale.setScalar(PX(16.5) * (1 + ip * 0.1));
+        model.heldIron.rotation.y = time * 2.2;
+      }
+    }
     // STRONG THROW glow — the scoop melon lights up only while the shot is
     // in the strong window (aim > 45°, charge between HIGH ARC marker and MAX)
     if (model.heldMelon.material.emissive) {
-      if (game.strongWindow()) {
+      if (!ironArmed && game.strongWindow()) {
         const gp = 0.55 + 0.35 * Math.sin(time * 12);
         model.heldMelon.material.emissive.setRGB(0.4 * gp, 1.0 * gp, 0.2 * gp);
         model.heldMelon.scale.setScalar(PX(15) * (1 + gp * 0.22));   // bloom owns the silhouette
@@ -2772,21 +4253,23 @@
         if (F.halo) F.halo.visible = false;
         if (F.faceTex && F.blinkOn) {          // faded out mid-blink: reopen
           F.blinkOn = false;
-          drawBossFace(F.faceTex.image.getContext('2d'), 256, 288, 0);
+          drawBossFace(F.faceTex.image.getContext('2d'), F.faceTex.image.width, F.faceTex.image.height, 0);
           F.faceTex.needsUpdate = true;
+          if (F.m.eyelids) F.m.eyelids.forEach(l => { l.rotation.z = -0.10; });
         }
         return;
       }
       // the head: fast little shakes in GUSTS, on top of the pose's own tilt
       F.m.head.rotation.y += G.DONDIZZY.head(time) * 0.34 * dizK;
       F.m.head.rotation.z += G.DONDIZZY.head(time * 0.63 + 4.2) * 0.14 * dizK;
-      // the blink: repaint the decal only on the open/shut flip
+      // the blink: repaint the face texture & squeeze 3D eyelids shut on flip
       if (F.faceTex) {
         const shut = G.DONDIZZY.blink(time) > 0.5;
         if (!!F.blinkOn !== shut) {
           F.blinkOn = shut;
-          drawBossFace(F.faceTex.image.getContext('2d'), 256, 288, shut ? 1 : 0);
+          drawBossFace(F.faceTex.image.getContext('2d'), F.faceTex.image.width, F.faceTex.image.height, shut ? 1 : 0);
           F.faceTex.needsUpdate = true;
+          if (F.m.eyelids) F.m.eyelids.forEach(l => { l.rotation.z = shut ? 0.42 : -0.10; });
         }
       }
       // the halo: a wobbling, tilted ellipse of stars circling ABOVE his
@@ -2939,7 +4422,7 @@
     );
     F.heli.position.copy(hp);
     F.heli.scale.setScalar(P.apH);         // the hull shrinks with the rig
-    F.heli.visible = true;                 // the wreck stays on stage too
+    F.heli.visible = (d.phase === 'fall'); // hidden until rotors arrive; wreck stays on stage too
     // nose into the wind: yaw from the frame's own displacement, smoothed, so
     // the chopper always leads with its canopy instead of sliding sideways
     if (F.last) {
@@ -3075,13 +4558,17 @@
     R3.parade3d = { zombies, pult, pultBlob };
     return R3.parade3d;
   };
-  /* zItems: [{ type, seed, phase, helmet, dir, u, row }] · pult: { u, row, dir } */
+  /* zItems: [{ type, seed, phase, helmet, dir, u, row }] · pult: { u, row, dir, hidden } */
   R3.paradeSync = function (zItems, pultItem, time) {
     const P3 = R3.parade3d;
     if (!P3) return;
+    const vis = !pultItem.hidden;
     zItems.forEach((it, i) => {
       const m = P3.zombies[i];
       if (!m) return;
+      m.group.visible = vis;
+      m.blob.visible = vis;
+      if (!vis) return;
       poseZombie(m, {
         id: -100 - i, u: it.u, row: it.row, type: it.type, seed: it.seed,
         spec: m.spec,                 // poseZombie reads z.spec.headArmor etc.
@@ -3097,15 +4584,18 @@
       m.blob.scale.setScalar(PX(17 * m.spec.build.bulk));
     });
     const { pult, pultBlob } = P3;
+    pult.group.visible = vis;
+    pultBlob.visible = vis;
+    if (!vis) return;
     const wp = worldPos(pultItem.u, pultItem.row, 0);
-    pult.group.position.set(wp.x, Math.abs(Math.sin(time * 9)) * PX(7), wp.z);
+    pult.group.position.set(wp.x, Math.abs(Math.sin(time * 13.5)) * PX(7), wp.z);
     // the pot's face stays toward the camera; the body leans into travel
     pult.group.rotation.set(0, pultItem.dir > 0 ? 0.45 : -0.45, 0);
     const k = clamp01(1 - pult.group.position.y / PX(7));
     pultBlob.position.set(wp.x, 0.05, wp.z);
     pultBlob.scale.setScalar(PX(30) * (0.5 + 0.5 * k));
-    // sprinting scoop: whipping arm, melon still aboard for the drama
-    pult.arm.rotation.z = -1.15 + Math.sin(time * 8) * 0.4;
+    // sprinting scoop: whipping arm (1.5× pace), melon still aboard for the drama
+    pult.arm.rotation.z = -1.15 + Math.sin(time * 12) * 0.4;
     pult.heldMelon.visible = true;
   };
   R3.paradeClear = function () {
@@ -3403,6 +4893,45 @@
       if (!cseen.has(cr)) { R3.scene.remove(m); R3.craterPool.delete(cr); }
     }
 
+    // ---- 3D fiery headshot explosions on The Don ----
+    if (R3._explosions && R3._explosions.length) {
+      const dt = 0.016;
+      for (const ex of R3._explosions) {
+        ex.t += dt;
+        const k = clamp01(ex.t / ex.life);
+        if (ex.light) {
+          ex.light.intensity = ex.maxInt * Math.pow(1 - k, 1.8) * (0.85 + 0.15 * Math.sin(time * 60));
+        }
+        if (ex.ring) {
+          const rs = ex.ringR * (0.25 + k * 2.1);
+          ex.ring.scale.set(rs, rs, rs);
+          ex.ring.material.opacity = 0.85 * Math.pow(1 - k, 1.5);
+        }
+        for (const p of ex.parts) {
+          p.m.position.x += p.vx * dt;
+          p.m.position.y += p.vy * dt;
+          p.m.position.z += p.vz * dt;
+          p.vy -= p.g * dt;
+          const pk = clamp01(ex.t / p.life);
+          if (pk >= 1) { p.m.visible = false; continue; }
+          if (p.smoke) {
+            p.m.scale.setScalar(p.r * (0.8 + pk * 1.9));
+            p.m.material.opacity = 0.55 * (1 - pk);
+          } else {
+            p.m.scale.setScalar(p.r * (1.25 - pk * 0.85));
+            p.m.material.opacity = 0.96 * (1 - pk * pk);
+          }
+        }
+        if (ex.t >= ex.life) {
+          ex.dead = true;
+          if (ex.light) R3.scene.remove(ex.light);
+          if (ex.ring) R3.scene.remove(ex.ring);
+          for (const p of ex.parts) R3.scene.remove(p.m);
+        }
+      }
+      R3._explosions = R3._explosions.filter(e => !e.dead);
+    }
+
     // ---- ambience ----
     if (R3.windmill) R3.windmill.rotation.z += 0.01;
     for (const c of R3.clouds) {
@@ -3418,6 +4947,87 @@
       R3.camBase.y + cam.y * K,
       R3.camBase.z
     );
+  };
+
+  /* ---- 3D fiery explosive burst for headshots on Donald ---- */
+  R3._explosions = [];
+  R3.clearExplosions = function () {
+    if (!R3._explosions || !R3._explosions.length) return;
+    for (const ex of R3._explosions) {
+      if (ex.light && R3.scene) R3.scene.remove(ex.light);
+      if (ex.ring && R3.scene) R3.scene.remove(ex.ring);
+      if (ex.parts && R3.scene) for (const p of ex.parts) R3.scene.remove(p.m);
+    }
+    R3._explosions.length = 0;
+  };
+  R3.spawnBossExplosion = function (z, heavy) {
+    if (!R3.ready || !R3.scene) return;
+    // Anchor directly at the upper half of the 3D figurine's head (forehead / hair / cap)
+    const m = R3.zombiePool.get(z.id);
+    const scaleS = (m && m.innerS) ? m.innerS : (z.spec.scale || 1.45);
+    const wp = worldPos(z.u, z.row, 0);
+    wp.y = PX(z.magaOn ? 222 : 210) * scaleS;
+    wp.z += PX(14);   // burst dramatically in front of his head toward the camera!
+    const k = heavy ? 1.42 : 1.10;
+    const rr = (a, b) => a + Math.random() * (b - a);
+    const parts = [];
+
+    // 1. Bright incandescent fireball core + flame billows
+    const fireCols = [0xfff8c0, 0xffe048, 0xff8c18, 0xff4510, 0xff6218];
+    const nFire = Math.round(22 * k);
+    for (let i = 0; i < nFire; i++) {
+      const r = PX(rr(10, 22) * k);
+      const mat = new T.MeshBasicMaterial({
+        color: fireCols[i % fireCols.length],
+        transparent: true, opacity: 0.96, depthWrite: false,
+      });
+      const msh = new T.Mesh(GEO.sphere, mat);
+      msh.position.set(wp.x + rr(-PX(14), PX(14)), wp.y + rr(-PX(10), PX(14)), wp.z + rr(-PX(10), PX(10)));
+      msh.scale.setScalar(r);
+      R3.scene.add(msh);
+      parts.push({
+        m: msh, r, smoke: false, life: rr(0.30, 0.58),
+        vx: rr(-PX(125), PX(125)) * k,
+        vy: rr(PX(15), PX(150)) * k,
+        vz: rr(-PX(95), PX(95)) * k,
+        g: PX(110),
+      });
+    }
+    // 2. Billowing dark smoke plumes rising off the blast
+    for (let i = 0; i < Math.round(8 * k); i++) {
+      const r = PX(rr(12, 22) * k);
+      const mat = new T.MeshBasicMaterial({
+        color: i % 2 ? 0x3f3632 : 0x584942,
+        transparent: true, opacity: 0.55, depthWrite: false,
+      });
+      const m = new T.Mesh(GEO.sphereLo, mat);
+      m.position.set(wp.x + rr(-PX(14), PX(14)), wp.y + rr(0, PX(14)), wp.z + rr(-PX(14), PX(14)));
+      m.scale.setScalar(r);
+      R3.scene.add(m);
+      parts.push({
+        m, r, smoke: true, life: rr(0.55, 0.95),
+        vx: rr(-PX(45), PX(45)),
+        vy: rr(PX(45), PX(110)),
+        vz: rr(-PX(45), PX(45)),
+        g: 0,
+      });
+    }
+    // 3. Expanding glowing shockwave torus facing the camera
+    const ring = new T.Mesh(GEO.torusHi, new T.MeshBasicMaterial({
+      color: 0xffc840, transparent: true, opacity: 0.9, depthWrite: false,
+    }));
+    ring.position.copy(wp);
+    ring.scale.setScalar(PX(12));
+    R3.scene.add(ring);
+
+    // 4. Intense brief fiery PointLight illuminating Donald's face & the lawn!
+    const light = new T.PointLight(0xff7a1e, heavy ? 5.5 : 3.8, 190);
+    light.position.set(wp.x, wp.y + PX(8), wp.z + PX(18));
+    R3.scene.add(light);
+
+    R3._explosions.push({
+      t: 0, life: heavy ? 0.95 : 0.78, parts, ring, ringR: PX(28 * k), light, maxInt: heavy ? 5.5 : 3.8,
+    });
   };
 
   R3.render = function () {
