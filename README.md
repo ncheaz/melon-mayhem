@@ -36,15 +36,17 @@ you prefer: `python3 -m http.server`.)
 
 ## How to play
 
-| Input | Action |
-|---|---|
-| **Mouse X** | Set the arc's midway X (10–80° angle) · ground ring shows the landing spot |
-| **Hold LMB** | Charge power — the meter ramps, dwells at MAX for half a second, then cycles back to weak. Release to lob |
-| **High arc** | Any shot with a steep apex counts as a **double hit** (x2 popups) — apex height is a real skill lever |
-| **RMB** | Heavy iron-shell munition: one-hit kill, ignores armor. Stockpiled by landing glory kills |
-| **W / S** | Hop the pult between the four lanes |
-| **1 / 2 / 3** | Difficulty: Very Easy / Easy / Hard |
-| **P / M / R** | Pause / Mute / Restart |
+Melon Mayhem seamlessly supports **Touch**, **Mouse / Keyboard**, and **Gamepad** — prompts and HUD indicators adapt automatically to whichever input you use.
+
+| Action | Touch | Mouse / Keyboard | Gamepad |
+|---|---|---|---|
+| **Hop lanes** | Tap any lane *(left rail preserves angle)* | Click a lane · Mouse Wheel · `W`/`S` or `↑`/`↓` | D-Pad / Left Stick Up–Down · `LB` / `RB` |
+| **Aim angle (10°–80°)** | Slide finger horizontally across the field | Move Mouse X *(or `A`/`D` / `←`/`→`)* | Left or Right Stick X |
+| **Charge & lob** | Press & hold on a lane → release to lob *(quick tap hops without firing)* | Hold `LMB` or `Space` → release to lob | Hold `A` (Cross) or `RT` → release to lob |
+| **Cancel shot** | Tap with a 2nd finger or tap `✕ CANCEL` | `C` / `X` or click `✕ CANCEL` | `B` (Circle) |
+| **Iron shell** | Tap bottom-left `IRON` panel to arm with blast preview, then release to fire | `RMB` instant fire · click `IRON` or press `E`/`Shift` to arm | `LT` / `X` instant fire · `Y` to arm/disarm |
+| **High arc / Strong** | Steep apex (`H ≥ 4.0`) scores **×2**; `>45°` between `HIGH ARC` and `MAX` triggers **STRONG STUN** | Same — shown live on the trajectory & power gauge | Same — with subtle controller rumble |
+| **Pause / Mute / Menu** | Top-right Pause & Mute icons · tappable overlays | Same + `P` / `Esc`, `M`, `R`, `1`/`2`/`3` | `Start` pause · `A` confirm · `B` back |
 
 ### The armor economy
 

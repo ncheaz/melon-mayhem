@@ -291,15 +291,15 @@
     }
     ctx.restore();
 
-    // ---- eyes: hooded, lopsided, sunk in a socket
+    // ---- eyes: PvZ recessed, proportionate, hooded in dark sockets (never oversized googly discs)
     const blink = L.blinkPhase > 0.94 ? clamp((L.blinkPhase - 0.94) / 0.06, 0, 1) : 0;
     const eo = L.eyeOffset;   // seeded asymmetry
-    eye(ctx, -hw * 0.34 + eo.x * b, -hh * 0.26 + eo.y * b, hw * 0.34, hh * 0.38 * (1 - blink * 0.85), L, blink, 1);
-    eye(ctx, hw * 0.34, -hh * 0.23, hw * 0.29, hh * 0.33 * (1 - blink * 0.85), L, blink, 0.86);
-    // bagged sockets ring the whole upper face
-    ctx.strokeStyle = 'rgba(58,70,46,0.35)'; ctx.lineWidth = 1.8;
+    eye(ctx, -hw * 0.34 + eo.x * 0.7 * b, -hh * 0.20 + eo.y * 0.7 * b, hw * 0.24, hh * 0.27 * (1 - blink * 0.85), L, blink, 1);
+    eye(ctx, hw * 0.28, -hh * 0.18, hw * 0.21, hh * 0.24 * (1 - blink * 0.85), L, blink, 0.88);
+    // bagged sockets under the eyes
+    ctx.strokeStyle = 'rgba(58,70,46,0.45)'; ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(-hw * 0.30 + eo.x * b, -hh * 0.14 + eo.y * b, hw * 0.42, hh * 0.44, -0.05, Math.PI * 0.02, Math.PI * 0.98);
+    ctx.ellipse(-hw * 0.32 + eo.x * 0.7 * b, -hh * 0.11 + eo.y * 0.7 * b, hw * 0.32, hh * 0.33, -0.05, Math.PI * 0.06, Math.PI * 0.94);
     ctx.stroke();
 
     // ---- blood at the mouth once the body has taken hits
@@ -331,14 +331,14 @@
     sh.shadedEll(ctx, x, y, rx, ry, '#e6dfbf', '#bdb595', '#f9f3e0', OUT, 2.6);
     ctx.save();
     ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.clip();
-    // heavy hooded upper lid
+    // heavy hooded upper lid (classic sleepy PvZ droop)
     ctx.fillStyle = L.skin.dark;
     ctx.beginPath();
-    ctx.ellipse(x - rx * 0.06, y - ry * 0.98, rx * 1.08, ry * 0.56, -0.12, 0, TAU);
+    ctx.ellipse(x - rx * 0.04, y - ry * 0.86, rx * 1.12, ry * 0.64, -0.14, 0, TAU);
     ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.ellipse(x - rx * 0.06, y - ry * 0.82, rx * 1.04, ry * 0.48, -0.12, 0, TAU);
+    ctx.ellipse(x - rx * 0.04, y - ry * 0.72, rx * 1.08, ry * 0.54, -0.14, 0, TAU);
     ctx.stroke();
     // under-eye bag
     ctx.strokeStyle = 'rgba(58,70,46,0.55)'; ctx.lineWidth = 1.7;

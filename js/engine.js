@@ -36,58 +36,417 @@ const M = {
 };
 G.M = M;
 
-/* ---------------- Input ---------------- */
+/* ---------------- Input (Unified: Touch · Mouse · Keyboard · Gamepad) ---------------- */
 class Input {
   constructor(canvas) {
     this.canvas = canvas;
     this.mx = 640; this.my = 360;
+    this.rawMx = 640; this.rawMy = 360;
     this.lmb = false; this.rmb = false;
     this.lmbPressed = false; this.lmbReleased = false;
     this.rmbPressed = false;
     this.keys = {};
     this.keyPressed = {};
-    canvas.addEventListener('mousemove', e => {
+
+    // Active device detection: switches automatically on any input
+    const coarse = (typeof window !== 'undefined' && window.matchMedia &&
+      window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
+    this.device = coarse ? 'touch' : 'mouse';
+    this.gamepadConnected = false;
+    this.gamepadName = '';
+
+    // Canonical aim angle (10°..80°), shared across all input devices
+    this.aimAngle = 48;
+    this.aimByStick = false;
+
+    // Board pointer tracking (row 0..3, col u 0..10)
+    this.hoverRow = null;
+    this.hoverU = 5.4;
+    this.hoverOnBoard = false;
+    this.pointerRowActive = false;   // "last-moved lane wins" between mouse Y and W/S/wheel
+    this._lastHoverRow = null;
+    this._activePointerId = null;
+    this._activePointers = new Set();
+    this.primaryPointerType = this.device;
+
+    // Unified per-frame semantic actions
+    this.laneStep = 0;               // -1 up, +1 down (edge)
+    this.menuNavX = 0;               // -1 left, +1 right (edge)
+    this.chargeKeyHold = false;      // Space / Gamepad A or RT held
+    this.heavyInstantPressed = false;// RMB / Gamepad X or LT
+    this.heavyTogglePressed = false; // E / Shift / Gamepad Y
+    this.cancelPressed = false;      // 2nd finger tap / C / Gamepad B
+    this.pausePressed = false;       // P / Esc / Gamepad Start
+    this.mutePressed = false;        // M / Gamepad Y (when paused)
+    this.restartPressed = false;     // R / Gamepad Select
+    this.confirmPressed = false;     // Enter / Space (menus) / Gamepad A
+    this.skipPressed = false;        // Enter / Gamepad Start (intentional cutscene skip only)
+    this.backPressed = false;        // Q / Gamepad B (menus)
+
+    // Wheel & gamepad debounce state
+    this._wheelCooldown = 0;
+    this._gpPrevBtns = [];
+    this._gpStickYDir = 0;
+    this._gpStickYRepeat = 0;
+    this._gpStickXDir = 0;
+    this._gpStickXRepeat = 0;
+    this._gpLtDown = false;
+    this._gpRtDown = false;
+    this._gpChargeHold = false;
+
+    const toCanvas = (clientX, clientY) => {
       const r = canvas.getBoundingClientRect();
-      this.mx = (e.clientX - r.left) * (canvas.width / r.width);
-      this.my = (e.clientY - r.top) * (canvas.height / r.height);
-      // RAW canvas coords, never remapped — 3D mode re-encodes `mx` below, so
-      // any screen-space UI (buttons, hover) must read these instead.
-      this.rawMx = this.mx; this.rawMy = this.my;
-      // 3D mode: the aim reads board-u through the real camera — unproject
-      // the pointer ray onto the ground plane, then re-encode as the screen x
-      // the pult's lane would show it at (row-independent with a yaw-free cam)
-      if (G.IS3D && G.R3 && G.R3.ready) {
-        const u = G.R3.pointerToU(this.mx, this.my);
-        if (u != null && G.game) this.mx = G.Board.colX(G.game.pult.row, u);
+      return {
+        x: (clientX - r.left) * (canvas.width / Math.max(1, r.width)),
+        y: (clientY - r.top) * (canvas.height / Math.max(1, r.height)),
+      };
+    };
+
+    const updatePointerPos = (rx, ry, pType, isDownEvent) => {
+      this.rawMx = rx;
+      this.rawMy = ry;
+      this.my = ry;
+      const overHud = !!(G.game && G.game.isHudPoint && G.game.isHudPoint(rx, ry));
+      const b = this.pointerToBoard(rx, ry);
+      const onPlayfield = b.onBoard && !overHud;
+      this.hoverU = b.u;
+      this.hoverRow = onPlayfield ? b.row : null;
+      this.hoverOnBoard = onPlayfield;
+      if (pType === 'touch') {
+        this.device = 'touch';
+        this.primaryPointerType = 'touch';
+        if (onPlayfield) {
+          this.pointerRowActive = true;
+          this._lastHoverRow = b.row;
+        }
+      } else {
+        this.device = 'mouse';
+        this.primaryPointerType = 'mouse';
+        if (onPlayfield && b.row !== this._lastHoverRow) {
+          this.pointerRowActive = true;
+          this._lastHoverRow = b.row;
+        }
       }
-    });
-    canvas.addEventListener('mousedown', e => {
+      // Keep legacy mx synced for any code/probe reading input.mx
+      if (onPlayfield && G.game) {
+        this.mx = G.Board.colX(G.game.pult.row, M.clamp(b.u, 0, G.Board.COLS));
+      } else {
+        this.mx = rx;
+      }
+      // Aim angle from board X (active gameplay only) — tapping the left lane rail
+      // or any HUD button preserves your current angle so you never lose a high-arc setup
+      if (onPlayfield && G.game && G.game.state === 'play' && !G.game.paused) {
+        const onLeftRailTap = isDownEvent && b.u < 0.65;
+        if (!onLeftRailTap) {
+          this.setAimFromU(b.u);
+          this.aimByStick = false;
+        }
+      }
+    };
+
+    // Unified Pointer Events (Mouse + Touch + Pen)
+    canvas.addEventListener('pointerdown', e => {
       e.preventDefault();
       G.Audio.unlock();
-      const r = canvas.getBoundingClientRect();
-      this.rawMx = (e.clientX - r.left) * (canvas.width / r.width);
-      this.rawMy = (e.clientY - r.top) * (canvas.height / r.height);
-      if (e.button === 0) { this.lmb = true; this.lmbPressed = true; }
-      if (e.button === 2) { this.rmb = true; this.rmbPressed = true; }
-    });
-    window.addEventListener('mouseup', e => {
-      if (e.button === 0) { if (this.lmb) this.lmbReleased = true; this.lmb = false; }
-      if (e.button === 2) this.rmb = false;
-    });
+      const pt = toCanvas(e.clientX, e.clientY);
+      this._activePointers.add(e.pointerId);
+
+      // Multi-touch: a second finger tap while already holding cancels charge cleanly
+      if (e.pointerType === 'touch' && this._activePointerId !== null && e.pointerId !== this._activePointerId) {
+        this.cancelPressed = true;
+        return;
+      }
+
+      if (e.button === 2) {
+        this.device = 'mouse';
+        updatePointerPos(pt.x, pt.y, 'mouse', true);
+        this.rmb = true;
+        this.rmbPressed = true;
+        this.heavyInstantPressed = true;
+        return;
+      }
+
+      if (e.button === 0 || e.pointerType === 'touch' || e.pointerType === 'pen') {
+        this._activePointerId = e.pointerId;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        updatePointerPos(pt.x, pt.y, e.pointerType === 'touch' ? 'touch' : 'mouse', true);
+        this.lmb = true;
+        this.lmbPressed = true;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') {
+        if (this._activePointerId !== e.pointerId) return;
+        e.preventDefault();
+      }
+      const pt = toCanvas(e.clientX, e.clientY);
+      updatePointerPos(pt.x, pt.y, e.pointerType === 'touch' ? 'touch' : 'mouse', false);
+    }, { passive: false });
+
+    const endPointer = (e, cancelled) => {
+      this._activePointers.delete(e.pointerId);
+      if (e.button === 2) { this.rmb = false; return; }
+      if (this._activePointerId === e.pointerId || (e.pointerType === 'mouse' && e.button === 0)) {
+        const pt = toCanvas(e.clientX, e.clientY);
+        this.rawMx = pt.x; this.rawMy = pt.y;
+        this._activePointerId = null;
+        if (cancelled) {
+          if (this.lmb) this.cancelPressed = true;
+          this.lmb = false;
+        } else {
+          if (this.lmb) this.lmbReleased = true;
+          this.lmb = false;
+        }
+      }
+    };
+    window.addEventListener('pointerup', e => endPointer(e, false));
+    window.addEventListener('pointercancel', e => endPointer(e, true));
+
+    // Mouse wheel: quick 1-handed lane hopping on desktop
+    canvas.addEventListener('wheel', e => {
+      if (!G.game || G.game.state !== 'play' || G.game.paused) return;
+      e.preventDefault();
+      this.device = 'mouse';
+      if (this._wheelCooldown <= 0 && Math.abs(e.deltaY) > 4) {
+        this.laneStep = e.deltaY > 0 ? 1 : -1;
+        this.pointerRowActive = false;
+        this._wheelCooldown = 0.11;
+      }
+    }, { passive: false });
+
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    // Keyboard (full compatibility + arrow keys, Space charge, E/Shift iron toggle, C cancel)
     window.addEventListener('keydown', e => {
       G.Audio.unlock();
       const k = e.key.toLowerCase();
-      if (!this.keys[k]) this.keyPressed[k] = true;
-      this.keys[k] = true;
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+      const fresh = !this.keys[k];
+      if (fresh) {
+        this.keyPressed[k] = true;
+        if (this.device === 'gamepad') this.device = 'mouse';
+        if (k === 'w' || k === 'arrowup') { this.laneStep = -1; this.pointerRowActive = false; }
+        if (k === 's' || k === 'arrowdown') { this.laneStep = 1; this.pointerRowActive = false; }
+        if (k === 'arrowleft' || k === 'a') this.menuNavX = -1;
+        if (k === 'arrowright' || k === 'd') this.menuNavX = 1;
+        if (k === 'p' || k === 'escape') this.pausePressed = true;
+        if (k === 'm') this.mutePressed = true;
+        if (k === 'r') this.restartPressed = true;
+        if (k === 'enter') { this.confirmPressed = true; this.skipPressed = true; }
+        if (k === ' ') this.confirmPressed = true;
+        if (k === 'q') this.backPressed = true;
+        if (k === 'e' || k === 'shift') this.heavyTogglePressed = true;
+        if (k === 'c' || k === 'x') this.cancelPressed = true;
+      }
+      this.keys[k] = true;
     });
     window.addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
-    window.addEventListener('blur', () => { this.keys = {}; this.lmb = false; this.rmb = false; });
+
+    window.addEventListener('gamepadconnected', e => {
+      this.gamepadConnected = true;
+      this.gamepadName = (e.gamepad && e.gamepad.id) || 'Controller';
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      this.gamepadConnected = this._findGamepad() != null;
+      if (!this.gamepadConnected) this._gpChargeHold = false;
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys = {}; this.lmb = false; this.rmb = false;
+      this._activePointerId = null; this._activePointers.clear();
+      this._gpChargeHold = false;
+    });
   }
+
+  setAimAngle(deg) {
+    this.aimAngle = M.clamp(deg, G.ANGLE_MIN, G.ANGLE_MAX);
+    const u = ((this.aimAngle - G.ANGLE_MIN) / (G.ANGLE_MAX - G.ANGLE_MIN)) * G.Board.COLS;
+    if (G.game) this.mx = G.Board.colX(G.game.pult.row, u);
+  }
+
+  setAimFromU(u) {
+    const cu = M.clamp(u, 0, G.Board.COLS);
+    this.setAimAngle(G.ANGLE_MIN + (cu / G.Board.COLS) * (G.ANGLE_MAX - G.ANGLE_MIN));
+  }
+
+  pointerToBoard(rx, ry) {
+    if (G.IS3D && G.R3 && G.R3.ready && G.R3.pointerToBoard) {
+      const hit = G.R3.pointerToBoard(rx, ry);
+      if (hit) return hit;
+    }
+    const B = G.Board;
+    // Pick nearest lane in 2D canvas space
+    let bestRow = 0, bestD = Infinity;
+    for (let r = 0; r < B.ROWS; r++) {
+      const d = Math.abs(ry - (B.laneY[r] - 28 * B.scale(r)));
+      if (d < bestD) { bestD = d; bestRow = r; }
+    }
+    const u = B.toU(bestRow, rx);
+    const onBoard = ry >= B.laneY[0] - 105 && ry <= B.laneY[B.ROWS - 1] + 52
+      && u >= -1.1 && u <= B.COLS + 0.9;
+    return { u, row: bestRow, onBoard };
+  }
+
+  _findGamepad() {
+    if (!navigator.getGamepads) return null;
+    const pads = navigator.getGamepads();
+    let fallback = null;
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (!gp || !gp.connected) continue;
+      if (gp.mapping === 'standard') return gp;
+      if (!fallback) fallback = gp;
+    }
+    return fallback;
+  }
+
+  rumble(durationMs = 80, weak = 0.25, strong = 0.45) {
+    if (this.device !== 'gamepad') return;
+    const gp = this._findGamepad();
+    if (!gp || !gp.vibrationActuator || !gp.vibrationActuator.playEffect) return;
+    try {
+      gp.vibrationActuator.playEffect('dual-rumble', {
+        startDelay: 0,
+        duration: durationMs,
+        weakMagnitude: M.clamp(weak, 0, 1),
+        strongMagnitude: M.clamp(strong, 0, 1),
+      });
+    } catch (_) {}
+  }
+
+  poll(dt) {
+    if (this._wheelCooldown > 0) this._wheelCooldown = Math.max(0, this._wheelCooldown - dt);
+
+    // Optional keyboard angle sweep (ArrowLeft/Right or A/D during gameplay)
+    if (G.game && G.game.state === 'play' && !G.game.paused) {
+      const kDir = (this.keys['arrowright'] || this.keys['d'] ? 1 : 0)
+                 - (this.keys['arrowleft'] || this.keys['a'] ? 1 : 0);
+      if (kDir !== 0) {
+        this.setAimAngle(this.aimAngle + kDir * 68 * dt);
+        this.aimByStick = true;
+      }
+    }
+
+    // Standard Gamepad polling
+    const gp = this._findGamepad();
+    this.gamepadConnected = !!gp;
+    let gpCharge = false;
+    if (gp) {
+      const btn = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.35));
+      const val = i => (gp.buttons[i] ? gp.buttons[i].value : 0);
+      const edge = i => btn(i) && !this._gpPrevBtns[i];
+
+      const lx = gp.axes[0] || 0;
+      const ly = gp.axes[1] || 0;
+      const rx = gp.axes[2] || 0;
+      const DZ = 0.22;
+
+      // Detect any live gamepad activity to switch active prompts
+      let active = false;
+      for (let i = 0; i < Math.min(gp.buttons.length, 17); i++) {
+        if (btn(i)) { active = true; break; }
+      }
+      if (!active && (Math.abs(lx) > DZ || Math.abs(ly) > DZ || Math.abs(rx) > DZ)) active = true;
+      if (active) { this.device = 'gamepad'; G.Audio.unlock(); }
+
+      // Lane hopping: D-Pad Up/Down (12/13), LB/RB (4/5), or Left Stick Y with repeat
+      if (edge(12) || edge(4)) { this.laneStep = -1; this.pointerRowActive = false; }
+      if (edge(13) || edge(5)) { this.laneStep = 1; this.pointerRowActive = false; }
+      const yDir = ly < -0.52 ? -1 : ly > 0.52 ? 1 : 0;
+      if (yDir !== 0) {
+        if (yDir !== this._gpStickYDir) {
+          this.laneStep = yDir;
+          this.pointerRowActive = false;
+          this._gpStickYDir = yDir;
+          this._gpStickYRepeat = 0.26;
+        } else {
+          this._gpStickYRepeat -= dt;
+          if (this._gpStickYRepeat <= 0) {
+            this.laneStep = yDir;
+            this.pointerRowActive = false;
+            this._gpStickYRepeat = 0.20;
+          }
+        }
+      } else {
+        this._gpStickYDir = 0;
+        this._gpStickYRepeat = 0;
+      }
+
+      // Menu horizontal nav: D-Pad Left/Right (14/15) or Left Stick X edge
+      if (edge(14)) this.menuNavX = -1;
+      if (edge(15)) this.menuNavX = 1;
+      const xDir = lx < -0.55 ? -1 : lx > 0.55 ? 1 : 0;
+      if (xDir !== 0) {
+        if (xDir !== this._gpStickXDir) {
+          this.menuNavX = xDir;
+          this._gpStickXDir = xDir;
+          this._gpStickXRepeat = 0.28;
+        } else {
+          this._gpStickXRepeat -= dt;
+          if (this._gpStickXRepeat <= 0) {
+            this.menuNavX = xDir;
+            this._gpStickXRepeat = 0.20;
+          }
+        }
+      } else {
+        this._gpStickXDir = 0;
+        this._gpStickXRepeat = 0;
+      }
+
+      // Smooth analog aim angle from Left Stick X or Right Stick X (whichever deflects further)
+      const aimAxis = Math.abs(rx) > Math.abs(lx) ? rx : lx;
+      if (Math.abs(aimAxis) > DZ && G.game && G.game.state === 'play' && !G.game.paused) {
+        const mag = (Math.abs(aimAxis) - DZ) / (1 - DZ);
+        const curved = Math.sign(aimAxis) * Math.pow(mag, 1.35);
+        this.setAimAngle(this.aimAngle + curved * 92 * dt);
+        this.aimByStick = true;
+      }
+
+      // Triggers & Face Buttons
+      const rtNow = val(7) > 0.25 || btn(7);
+      const ltNow = val(6) > 0.25 || btn(6);
+      gpCharge = btn(0) || rtNow;
+
+      if (edge(2) || (ltNow && !this._gpLtDown)) this.heavyInstantPressed = true;
+      if (edge(3)) this.heavyTogglePressed = true;
+      if (edge(1)) { this.cancelPressed = true; this.backPressed = true; }
+      if (edge(9)) this.pausePressed = true;
+      if (edge(8)) this.restartPressed = true;
+      if (edge(0)) this.confirmPressed = true;
+      if (edge(9) && G.game && G.game.state !== 'play') {
+        this.confirmPressed = true;
+        this.skipPressed = true;
+      }
+
+      this._gpLtDown = ltNow;
+      this._gpRtDown = rtNow;
+      this._gpPrevBtns = [];
+      for (let i = 0; i < Math.min(gp.buttons.length, 18); i++) this._gpPrevBtns[i] = btn(i);
+    } else {
+      this._gpPrevBtns = [];
+      this._gpLtDown = false;
+      this._gpRtDown = false;
+    }
+
+    this._gpChargeHold = gpCharge;
+    this.chargeKeyHold = !!this.keys[' '] || gpCharge;
+  }
+
   postUpdate() {
     this.lmbPressed = false; this.lmbReleased = false; this.rmbPressed = false;
     this.keyPressed = {};
+    this.laneStep = 0;
+    this.menuNavX = 0;
+    this.heavyInstantPressed = false;
+    this.heavyTogglePressed = false;
+    this.cancelPressed = false;
+    this.pausePressed = false;
+    this.mutePressed = false;
+    this.restartPressed = false;
+    this.confirmPressed = false;
+    this.skipPressed = false;
+    this.backPressed = false;
   }
 }
 G.Input = Input;

@@ -171,11 +171,39 @@
       this.osc('sine', top ? 74 : 96, 34, top ? 0.36 : 0.22, top ? 0.55 : 0.36);
       if (top) this.osc('square', 168, 60, 0.14, 0.16, 0.01);
     }
+    bossHeadBoom(heavy) {
+      // fiery explosive headshot on The Don: deep concussion + crackle + startled yelp
+      this.noise(heavy ? 0.42 : 0.32, heavy ? 0.62 : 0.48, 650, 0, 'lowpass');
+      this.noise(heavy ? 0.26 : 0.18, heavy ? 0.44 : 0.32, 2400, 0.01, 'bandpass', 1.2);
+      this.osc('sine', heavy ? 120 : 140, 28, heavy ? 0.48 : 0.36, heavy ? 0.68 : 0.52);
+      this.osc('sawtooth', 95, 32, 0.30, 0.30, 0.01);
+      this.osc('triangle', 340, 520, 0.14, 0.14, 0.04);   // brief startled gasp!
+    }
+    poleVault() {
+      this.osc('sine', 240, 680, 0.22, 0.18, 0, 'exp');
+      this.noise(0.18, 0.18, 1600, 0.02, 'bandpass', 1.8);
+    }
+    diggerPop() {
+      this.noise(0.32, 0.36, 480, 0, 'lowpass');
+      this.osc('sine', 160, 65, 0.24, 0.30);
+      this.osc('triangle', 520, 260, 0.18, 0.12, 0.06);
+    }
+    newspaperShock() {
+      this.osc('sawtooth', 260, 520, 0.18, 0.18);
+      this.osc('square', 420, 640, 0.16, 0.12, 0.08);
+    }
     bossPhase() {
       // the headwear comes off: crack, then a rising squeal
       this.noise(0.3, 0.45, 2600, 0, 'highpass');
       this.osc('sawtooth', 240, 900, 0.4, 0.22);
       this.osc('sine', 60, 30, 0.6, 0.4, 0.05);
+    }
+    bossAuraDeflect() {
+      // Shimmering golden rally-aura deflection chime (melon bounces off invincible dance shield!)
+      this.osc('triangle', 880, 1320, 0.16, 0.18, 0, 'exp');
+      this.osc('sine', 1320, 1760, 0.22, 0.14, 0.04, 'exp');
+      this.osc('sine', 660, 990, 0.18, 0.10, 0.02, 'exp');
+      this.noise(0.08, 0.10, 3400, 0, 'highpass');
     }
     bossDown() {
       [196, 175, 147, 98, 73].forEach((f, i) => this.osc('sawtooth', f, f * 0.92, 0.7, 0.26, i * 0.22));

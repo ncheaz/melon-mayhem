@@ -463,7 +463,7 @@
        The fight's "hit here" hint. It stands down for the eulogy — the
        don-fall ceremony passes noMarker, because nobody needs targetting
        advice about a man who is mid-ramble. */
-    if (!z.noMarker) {
+    if (!z.noMarker && !z.dancing) {
       const phase = z.magaOn ? 'CAP' : z.toupeeOn ? 'RUG' : 'BODY';
       const mcol = phase === 'CAP' ? '#ff8080' : phase === 'RUG' ? '#b9ff2e' : '#ff9e3d';
       const pulse2 = 0.62 + 0.38 * Math.sin(time * 4.4);
@@ -521,6 +521,22 @@
       else { A.shB = 3.05 + bop; A.elB = 0.3; A.shF = -3.05 - bop; A.elF = 0.3; }
       A.sway = (A.sway || 0) + bop * 0.7;
       A.headTilt = (A.headTilt || 0) + bop * 0.8;
+    } else if (z.idleKind === 'okpinch') {
+      const ch = Math.sin(z.idleT * 7.2);
+      A.shB = 1.3 + ch * 0.35; A.elB = 1.5;
+      A.shF = 1.3 - ch * 0.35; A.elF = 1.5;
+      A.sway = (A.sway || 0) + ch * 0.05;
+      A.headTilt = (A.headTilt || 0) - Math.abs(ch) * 0.07;
+    } else if (z.idleKind === 'thumbs') {
+      const bop = Math.abs(Math.sin(z.idleT * 6.2));
+      A.shB = 2.1 + bop * 0.25; A.elB = 1.3;
+      A.shF = -2.1 - bop * 0.25; A.elF = 1.3;
+      A.sway = (A.sway || 0) + Math.sin(z.idleT * 3.1) * 0.06;
+    } else if (z.idleKind === 'point') {
+      const jab = Math.max(0, Math.sin(z.idleT * 8.4));
+      A.shB = 1.2; A.elB = 1.6;
+      A.shF = 1.7 + jab * 0.35; A.elF = 0.25;
+      A.headTilt = (A.headTilt || 0) - jab * 0.08;
     }
     return A;
   }
@@ -535,9 +551,9 @@
     const hipY = G0.hip, shoY = G0.sho;
     const breath = Math.sin(time * 1.55 + z.seed) * 0.02;
 
-    // the idle bits own the arms while he is parked; the gripe howl owns
-    // them while he is melting down (a hit cancels the bit, never the howl)
-    if ((z.idleKind || z.gripeK > 0.02) && z.state === 'hold') idleArms(A, z, time);
+    // the dance/gesture bits own the arms while grounded (both hold & walk);
+    // the gripe howl owns them while he is melting down
+    if ((z.idleKind || z.gripeK > 0.02) && (!z.jumpT || z.jumpT >= 1)) idleArms(A, z, time);
     else if (!z.jumpT || z.jumpT >= 1) {
       /* The Don does not shamble with one arm out: he is drawn FRONT-ON, so his
          arms simply MIRROR outward and the gut stays the silhouette. (The
